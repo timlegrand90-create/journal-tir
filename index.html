@@ -257,8 +257,15 @@ function bindCards(a, redraw) {
   app.querySelectorAll('[data-okdel]').forEach(b => b.onclick = () => { a.series = a.series.filter(s => s.id !== b.dataset.okdel); st.del = null; save('Série supprimée'); redraw(); });
   app.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { st.form = JSON.parse(JSON.stringify(a.series.find(s => s.id === b.dataset.ed))); location.hash = 'a-' + a.id + '-serie'; });
 }
-function chargeForm() { return `<div class="card" style="margin-top:10px"><div class="grid"><div><label for="cn">Nom court</label><input id="cn" placeholder="ex. Lapua 136 · N150 2,48 g"></div><div class="grid g2"><div><label for="cb">Balle</label><input id="cb"></div><div><label for="cp">Poudre</label><input id="cp"></div></div><div class="grid g4"><div><label for="cg">Poids (gr)</label><input id="cg" inputmode="decimal"></div><div><label for="cl">Long. balle (mm)</label><input id="cl" inputmode="decimal"></div><div><label for="cc">BC G7</label><input id="cc" inputmode="decimal"></div><div><label for="co">OAL</label><input id="co" inputmode="decimal"></div></div><button type="button" class="btn b-amb" id="cok">Ajouter la charge</button></div></div>`; }
-function readCharge(a) { const n = $('#cn').value.trim(); if (!n) return null; const id = uid(); a.charges.push({ id, nom: n, balle: $('#cb').value, poudre: $('#cp').value, grains: num($('#cg').value) || 140, long: num($('#cl').value) || 34, bc: num($('#cc').value) || .3, oal: $('#co').value, masse: '' }); return id; }
+function chargeForm(c) { const v = k => c && c[k] != null ? esc(String(c[k]).replace('.', ',')) : ''; return `<div class="card" style="margin-top:10px"><div class="grid"><div><label for="cn">Nom court</label><input id="cn" placeholder="ex. Lapua 136 · N150 2,48 g" value="${c ? esc(c.nom) : ''}"></div><div class="grid g2"><div><label for="cb">Balle</label><input id="cb" value="${c ? esc(c.balle || '') : ''}"></div><div><label for="cp">Poudre</label><input id="cp" value="${c ? esc(c.poudre || '') : ''}"></div></div><div class="grid g4"><div><label for="cg">Poids (gr)</label><input id="cg" inputmode="decimal" value="${v('grains')}"></div><div><label for="cl">Long. balle (mm)</label><input id="cl" inputmode="decimal" value="${v('long')}"></div><div><label for="cc">BC G7</label><input id="cc" inputmode="decimal" value="${v('bc')}"></div><div><label for="co">OAL</label><input id="co" inputmode="decimal" value="${c ? esc(c.oal || '') : ''}"></div></div><button type="button" class="btn b-amb" id="cok">${c ? 'Enregistrer la charge' : 'Ajouter la charge'}</button></div></div>`; }
+function readCharge(a, c) { const n = $('#cn').value.trim(); if (!n) return null; const o = { nom: n, balle: $('#cb').value, poudre: $('#cp').value, grains: num($('#cg').value) || 140, long: num($('#cl').value) || 34, bc: num($('#cc').value) || .3, oal: $('#co').value };
+  if (c) { Object.assign(c, o); return c.id; } const id = uid(); a.charges.push(Object.assign({ id, masse: '' }, o)); return id; }
+function armeForm(a) { return `<form class="card" id="fa" style="margin-top:12px"><h2 style="margin-bottom:12px">${a ? 'Modifier l\'arme' : 'Nouvelle arme'}</h2>
+    <div class="grid"><div><label for="an">Nom</label><input id="an" required placeholder="ex. Tikka T3x" value="${a ? esc(a.nom) : ''}"></div>
+    <div class="grid g2"><div><label for="ac">Calibre</label><input id="ac" required value="${a ? esc(a.calibre) : ''}"></div><div><label for="ak">Canon</label><input id="ak" placeholder="ex. 610 mm" value="${a ? esc(a.canon || '') : ''}"></div></div>
+    <div class="grid g3"><div><label for="ap">Pas (pouces)</label><input id="ap" inputmode="decimal" value="${a ? fr(a.pas) : 8}"></div><div><label for="ah">Haut. axe (mm)</label><input id="ah" inputmode="decimal" value="${a ? fr(a.haut) : 50}"></div><div><label for="az">Zéro (m)</label><input id="az" inputmode="decimal" value="${a ? fr(a.zero) : 100}"></div></div>
+    <div class="row"><button type="button" class="btn b-out" id="acx">Annuler</button><button class="btn b-amb">${a ? 'Enregistrer' : 'Créer l\'arme'}</button></div></div></form>`; }
+function readArme(a) { return Object.assign(a, { nom: $('#an').value.trim(), calibre: $('#ac').value.trim(), canon: $('#ak').value.trim(), pas: num($('#ap').value) || 8, haut: num($('#ah').value) || 50, zero: num($('#az').value) || 100 }); }
 function charges(a) {
   app.innerHTML = head(a, 'Mes charges') + `<div class="grid g3">
     <div class="kpi"><div class="num amb">${total(a)}</div><div class="lab">coups au total</div></div>
@@ -268,7 +275,10 @@ function charges(a) {
     return `<a class="card arme" href="#a-${a.id}-c-${c.id}" style="color:inherit;text-decoration:none"><div class="row"><div><h2>${esc(c.nom)}</h2><div class="lab">${esc([c.balle, c.poudre].filter(Boolean).join(' · '))}</div></div>${al && al.msg.length ? '<span class="pill p-red">⚠</span>' : ''}</div>
       <div class="grid g4" style="margin-top:10px"><div><div class="num amb" style="font-size:24px">${K.n || ser.reduce((t, s) => t + (+s.coups || 0), 0)}</div><div class="lab">coups</div></div><div><div class="num cy" style="font-size:24px">${K.vref ? fr(K.vref) : '—'}</div><div class="lab">m/s</div></div><div><div class="num ${K.sd ? (K.sd <= 4 ? 'gr' : K.sd <= 7 ? 'amb' : 'red') : ''}" style="font-size:24px">${K.sd ? fr(K.sd) : '—'}</div><div class="lab">SD</div></div><div><div class="num" style="font-size:24px">${ser.length}</div><div class="lab">séries</div></div></div></a>`; }).join('')}
   ${a.charges.length ? '' : '<div class="card"><h2>Aucune charge</h2><p class="lab">Ajoute ta première charge.</p></div>'}
-  ${st.addCharge ? chargeForm() : '<button class="btn b-amb" id="nc" style="width:100%">+ Ajouter une charge</button>'}`;
+  ${st.addCharge ? chargeForm() : '<button class="btn b-amb" id="nc" style="width:100%">+ Ajouter une charge</button>'}
+  ${st.editArme ? armeForm(a) : '<button class="btn b-out" id="ea" style="width:100%;margin-top:10px">Modifier l\'arme</button>'}`;
+  const ea = $('#ea'); if (ea) ea.onclick = () => { st.editArme = true; charges(a); };
+  const fa = $('#fa'); if (fa) { $('#acx').onclick = () => { st.editArme = false; charges(a); }; fa.onsubmit = e => { e.preventDefault(); readArme(a); st.editArme = false; save('Arme modifiée'); charges(a); }; }
   const nc = $('#nc'); if (nc) nc.onclick = () => { st.addCharge = true; charges(a); };
   const cok = $('#cok'); if (cok) cok.onclick = () => { const id = readCharge(a); if (!id) return; st.addCharge = false; save('Charge ajoutée'); charges(a); };
 }
@@ -284,12 +294,15 @@ function chargeView(a, c) {
     <div class="kpi"><div class="num">${es.length ? fr(mean(es)) : '—'}</div><div class="lab">ES moyen</div></div>
     <div class="kpi"><div class="num">${K.sens ? fr(K.sens, 2) : '—'}</div><div class="lab">m/s par °C</div></div>
     <div class="kpi"><div class="num">${fr(c.bc, 3)}</div><div class="lab">BC G7</div></div></div>
+  ${st.editCharge === c.id ? chargeForm(c) : '<button class="btn b-out" id="ec" style="width:100%;margin-top:10px">Modifier la charge (poids, BC, OAL…)</button>'}
   <div class="card" style="margin-top:12px"><h2>Vitesse coup par coup</h2>${withShots.length ? '<div class="fig"><svg id="sv" role="img" aria-label="Vitesse de chaque coup, par série"></svg></div>' : '<p class="lab">Importe un fichier chrono dans une série pour voir la courbe.</p>'}</div>
   <div class="day"><h2>Séries</h2><a class="btn b-out" href="#a-${a.id}-serie" id="ns" style="display:flex;align-items:center;color:var(--ink);text-decoration:none">+ Série</a></div>
   ${ser.length ? ser.slice().reverse().map(s => serieCard(a, s, false)).join('') : '<p class="lab">Pas encore de série avec cette charge.</p>'}`;
   bindCards(a, () => chargeView(a, c));
   $('#ns').onclick = () => { st.form = Object.assign(blank(a), { armeId: a.id, charge: c.id }); };
   $('#oc').onclick = () => openCalc(a, c);
+  const ec = $('#ec'); if (ec) ec.onclick = () => { st.editCharge = c.id; chargeView(a, c); };
+  const cok = $('#cok'); if (cok) cok.onclick = () => { if (!readCharge(a, c)) return; st.editCharge = null; save('Charge modifiée'); chargeView(a, c); };
   const s = $('#sv'); if (s) { const cols = ['#4CC0F2', '#FFB826', '#40E08C', '#E87BD0', '#F25959'];
     const plot = () => { const W = s.clientWidth, H = s.clientHeight; if (!W) return; const all = withShots.flatMap(x => x.shots), lo = Math.floor(Math.min(...all) / 5) * 5 - 5, hi = Math.ceil(Math.max(...all) / 5) * 5 + 5, n = Math.max(...withShots.map(x => x.shots.length)); const X = i => 40 + i * (W - 50) / Math.max(1, n - 1), Y = v => 10 + (hi - v) / (hi - lo) * (H - 30);
       s.innerHTML = [lo, (lo + hi) / 2, hi].map(v => `<line x1="40" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#323A48"/><text x="0" y="${Y(v) + 4}" fill="#9AA5B5" font-size="12">${Math.round(v)}</text>`).join('') + withShots.map((x, k) => `<polyline fill="none" stroke="${cols[k % 5]}" stroke-width="2.5" stroke-linejoin="round" points="${x.shots.map((v, i) => X(i) + ',' + Y(v)).join(' ')}"/>`).join(''); };
@@ -370,11 +383,7 @@ function home() {
   ${D.armes.map(a => { const last = sorted(a).pop(); return `<a class="card arme" href="#a-${a.id}-${st.fitList ? 'serie' : 'charges'}" style="color:inherit;text-decoration:none">
     <div class="row"><div><h2>${esc(a.nom)}</h2><div class="lab">${[a.calibre, a.canon, 'pas 1:' + a.pas].filter(Boolean).map(esc).join(' · ')}</div></div><span class="num amb" style="font-size:34px">${total(a)}</span></div>
     <div class="row" style="margin-top:8px"><span class="lab">${last ? 'Dernière séance : ' + dayFmt(last.date) : 'Pas encore de séance'}</span><span class="lab">coups</span></div></a>`; }).join('')}
-  ${st.addArme ? `<form class="card" id="fa"><h2 style="margin-bottom:12px">Nouvelle arme</h2>
-    <div class="grid"><div><label for="an">Nom</label><input id="an" required placeholder="ex. Tikka T3x"></div>
-    <div class="grid g2"><div><label for="ac">Calibre</label><input id="ac" required></div><div><label for="ak">Canon</label><input id="ak" placeholder="ex. 610 mm"></div></div>
-    <div class="grid g3"><div><label for="ap">Pas (pouces)</label><input id="ap" inputmode="decimal" value="8"></div><div><label for="ah">Haut. axe (mm)</label><input id="ah" inputmode="decimal" value="50"></div><div><label for="az">Zéro (m)</label><input id="az" inputmode="decimal" value="100"></div></div>
-    <div class="row"><button type="button" class="btn b-out" id="acx">Annuler</button><button class="btn b-amb">Créer l'arme</button></div></div></form>`
+  ${st.addArme ? armeForm(null)
   : `<button class="btn b-amb" id="aa" style="width:100%">+ Ajouter une arme</button>`}
   ${installEvt ? `<button class="btn b-out" id="inst" style="width:100%;margin-top:10px;border-color:var(--gr);color:var(--gr)">⬇ Installer l'application sur ce téléphone</button>` : ''}
   <div class="card" style="margin-top:18px"><h2 style="margin-bottom:6px">Sauvegarde</h2><p class="lab" style="margin:0 0 12px">Tes données sont uniquement dans ce téléphone. Fais une sauvegarde de temps en temps et garde le fichier ailleurs (Drive, mail, ordi).${D.lastBackup ? ' Dernière sauvegarde : ' + new Date(D.lastBackup).toLocaleDateString('fr-FR') + '.' : ' Aucune sauvegarde pour l\'instant.'}</p>
@@ -387,7 +396,7 @@ function home() {
   if (st.restore) { $('#rsn').onclick = () => { st.restore = null; home(); }; $('#rsy').onclick = () => { D = st.restore; st.restore = null; save('Journal restauré'); home(); }; }
   const ib = $('#inst'); if (ib) ib.onclick = () => { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; home(); }); };
   const aa = $('#aa'); if (aa) aa.onclick = () => { st.addArme = true; home(); };
-  const f = $('#fa'); if (f) { $('#acx').onclick = () => { st.addArme = false; home(); }; f.onsubmit = e => { e.preventDefault(); const id = uid(); D.armes.push({ id, nom: $('#an').value.trim(), calibre: $('#ac').value.trim(), canon: $('#ak').value.trim(), pas: num($('#ap').value) || 8, haut: num($('#ah').value) || 50, zero: num($('#az').value) || 100, coupsAvant: 0, charges: [], series: [] }); st.addArme = false; save('Arme ajoutée'); location.hash = 'a-' + id + '-charges'; }; }
+  const f = $('#fa'); if (f) { $('#acx').onclick = () => { st.addArme = false; home(); }; f.onsubmit = e => { e.preventDefault(); const id = uid(); D.armes.push(readArme({ id, coupsAvant: 0, charges: [], series: [] })); st.addArme = false; save('Arme ajoutée'); location.hash = 'a-' + id + '-charges'; }; }
 }
 
 function blank(a) { const n = new Date(), last = sorted(a).pop(); return { id: null, date: n.toISOString().slice(0, 10), heure: n.toTimeString().slice(0, 5), lieu: last ? last.lieu : '', charge: last ? last.charge : (a.charges[0] || {}).id, coups: 5, dist: last ? last.dist : 100, temp: '', v: '', sd: '', es: '', groupe: '', hausse: '', derive: '', nettoye: false, notes: '', shots: [] }; }
