@@ -88,6 +88,7 @@ th{color:var(--mut);font-weight:500;font-size:13px}
 <body>
 <div id="app"></div>
 <nav class="tabs" id="tabs" hidden></nav>
+<script src="xero.js"></script>
 <script id="data" type="application/json">/*DATA*/{"armes":[]}/*END*/</script>
 <script>
 {
@@ -401,7 +402,8 @@ function serie(a) {
     <div class="grid"><div><label for="fdi">Distance de ces ${esc(f.coups)} coups (m)</label><input id="fdi" inputmode="numeric" value="${esc(f.dist)}"></div><div><label for="ft">Température (°C)</label><input id="ft" inputmode="decimal" value="${esc(f.temp)}"></div></div></div>
   <div class="sec">Vitesses</div>
   <label class="drop" for="csv">${ICON.u}<span><b>Importer le chrono</b><br><span class="lab">Garmin Xero branché en USB (dossier Garmin › Shot_Sessions, .fit) ou export CSV</span></span><input id="csv" type="file" accept=".fit,.FIT,.csv,.txt,text/csv,application/octet-stream" multiple></label>
-  ${st.fitList ? `<div class="card" style="margin-top:10px;border-color:var(--cy)"><b>Choisis la séance</b>${st.fitList.map((x, i) => `<button type="button" class="chip" data-fit="${i}" style="width:100%;margin-top:8px;display:flex;justify-content:space-between"><span>${x.date ? new Date(x.date + 'T12:00').toLocaleDateString('fr-FR') : ''} ${esc(x.heure || '')}${x.grains ? ' · ' + fr(x.grains) + ' gr' : ''}</span><span class="cy">${x.shots.length} coups · ${fr(mean(x.shots))} m/s</span></button>`).join('')}</div>` : ''}
+  <button type="button" class="btn" id="bxero" style="width:100%;margin-top:8px">Télécharger du Xero (Bluetooth)</button>${st.xeroMsg ? `<p class="lab cy" style="margin:6px 0 0">${esc(st.xeroMsg)}</p>` : ''}
+  ${st.fitList ? `<div class="card" style="margin-top:10px;border-color:var(--cy)"><b>Choisis la séance</b>${st.fitList.map((x, i) => `<button type="button" class="chip" data-fit="${i}" style="width:100%;margin-top:8px;display:flex;justify-content:space-between"><span>${x.date ? new Date(x.date + 'T12:00').toLocaleDateString('fr-FR') : ''} ${esc(x.heure || '')}${x.grains ? ' · ' + fr(x.grains) + ' gr' : ''}</span><span class="cy">${x.shots.length} coups · ${fr(mean(x.shots))} m/s${x.xid && (D.xeroVus || []).includes(x.xid) ? ' · déjà importée' : ''}</span></button>`).join('')}</div>` : ''}
   ${sv ? `<p class="note gr">${sv}</p>` : `<div class="grid g3" style="margin-top:10px"><div><label for="fv">V moy</label><input id="fv" inputmode="decimal" value="${esc(f.v)}"></div><div><label for="fsd">SD</label><input id="fsd" inputmode="decimal" value="${esc(f.sd)}"></div><div><label for="fes">ES</label><input id="fes" inputmode="decimal" value="${esc(f.es)}"></div></div>`}
   <div class="sec">Résultat</div>
   <div class="grid g3"><div><label for="fg">Groupe (mm)</label><input id="fg" inputmode="decimal" value="${esc(f.groupe)}"></div><div><label for="fh">Hausse (clics)</label><input id="fh" inputmode="numeric" value="${esc(f.hausse)}"></div><div><label for="fde">Dérive (clics)</label><input id="fde" inputmode="numeric" value="${esc(f.derive)}"></div></div>
@@ -416,14 +418,25 @@ function serie(a) {
   $('#cpl').onclick = () => { keep(); f.coups++; serie(a); };
   const useSes = x => { const shots = x.shots; f.shots = shots; f.coups = shots.length; f.v = fr(mean(shots)); f.sd = +sdev(shots).toFixed(1); f.es = +(Math.max(...shots) - Math.min(...shots)).toFixed(1); if (x.date) f.date = x.date; if (x.heure) f.heure = x.heure;
     if (x.grains) { const c = a.charges.find(k => k.id === f.charge); if (c && Math.abs((c.grains || 0) - x.grains) > 1) { const m = a.charges.filter(k => Math.abs((k.grains || 0) - x.grains) <= 1); if (m.length === 1) f.charge = m[0].id; else toast('Le chrono était réglé sur ' + fr(x.grains) + ' gr : vérifie la charge'); } }
-    st.fitList = null; serie(a); };
+    if (x.xid) f.xid = x.xid; st.fitList = null; serie(a); };
+  $('#bxero').onclick = async () => { keep(); const X = Xero.Client(m => { st.xeroMsg = m; const p = $('#bxero'); if (p) p.textContent = m; });
+    try { await X.open(); st.xeroMsg = 'Liste des séances…'; $('#bxero').textContent = st.xeroMsg;
+      const items = (await X.list()).slice(0, 12), list = [];
+      for (let i = 0; i < items.length; i++) { $('#bxero').textContent = 'Lecture des séances ' + (i + 1) + '/' + items.length + '…';
+        try { const b = await X.pull(items[i]), x = parseFit(b.buffer); if (x && x.shots.length) { x.xid = items[i].id; list.push(x); } } catch (e) { console.warn(e); } }
+      X.close(); st.xeroMsg = '';
+      if (!list.length) { toast('Aucune séance lisible sur le Xero'); serie(a); return; }
+      list.sort((p, q) => ((q.date || '') + (q.heure || '')).localeCompare((p.date || '') + (p.heure || '')));
+      st.fitList = list; serie(a);
+    } catch (e) { X.close(); st.xeroMsg = ''; if (e.name !== 'NotFoundError') toast(e.message); serie(a); } };
   app.querySelectorAll('[data-fit]').forEach(b => b.onclick = () => { keep(); useSes(st.fitList[+b.dataset.fit]); });
   if (st.fitList && st.fitList.length === 1) { keep(); useSes(st.fitList[0]); return; }
   $('#csv').onchange = e => { const files = [...e.target.files]; if (!files.length) return; keep();
     Promise.all(files.map(fl => /\.fit$/i.test(fl.name) ? fl.arrayBuffer().then(b => { try { return parseFit(b); } catch (x) { return null; } }) : fl.text().then(parseCsv))).then(list => { list = list.filter(Boolean).sort((p, q) => ((q.date || '') + (q.heure || '')).localeCompare((p.date || '') + (p.heure || '')));
       if (!list.length) { toast('Aucune vitesse trouvée dans ce fichier'); return; }
       if (list.length === 1) useSes(list[0]); else { st.fitList = list; serie(a); } }); };
-  $('#fs').onsubmit = e => { e.preventDefault(); keep(); if (!f.charge) { toast('Ajoute une charge'); return; } const s = { id: f.id || uid(), date: f.date, heure: f.heure, lieu: f.lieu, charge: f.charge, coups: f.coups, dist: num(f.dist), temp: num(f.temp), v: f.shots.length ? '' : num(f.v), sd: num(f.sd), es: num(f.es), groupe: num(f.groupe), hausse: num(f.hausse), derive: num(f.derive), nettoye: f.nettoye, notes: f.notes, shots: f.shots };
+  $('#fs').onsubmit = e => { e.preventDefault(); keep(); if (!f.charge) { toast('Ajoute une charge'); return; } if (f.xid) { D.xeroVus = D.xeroVus || []; if (!D.xeroVus.includes(f.xid)) D.xeroVus.push(f.xid); }
+    const s = { id: f.id || uid(), date: f.date, heure: f.heure, lieu: f.lieu, charge: f.charge, coups: f.coups, dist: num(f.dist), temp: num(f.temp), v: f.shots.length ? '' : num(f.v), sd: num(f.sd), es: num(f.es), groupe: num(f.groupe), hausse: num(f.hausse), derive: num(f.derive), nettoye: f.nettoye, notes: f.notes, shots: f.shots };
     const i = a.series.findIndex(x => x.id === s.id); if (i >= 0) a.series[i] = s; else a.series.push(s); st.form = null; save('Série enregistrée'); location.hash = 'a-' + a.id + '-c-' + s.charge; };
 }
 
