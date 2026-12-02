@@ -146,7 +146,20 @@ const dayFmt = d => new Date(d + 'T12:00').toLocaleDateString('fr-FR', { weekday
 /* ---------- ballistics (point mass, G7) ---------- */
 const G7M = [0,.5,.6,.7,.75,.8,.85,.9,.925,.95,.975,1,1.025,1.05,1.1,1.15,1.2,1.3,1.4,1.5,1.6,1.7,1.8,1.9,2,2.2,2.4,2.6,2.8,3,4];
 const G7C = [.1198,.1194,.1194,.1202,.1215,.1242,.1306,.1464,.166,.2054,.2993,.3803,.4015,.4043,.4014,.3955,.3884,.3732,.358,.344,.3315,.3209,.3117,.3042,.298,.2864,.2752,.2643,.2533,.2424,.2424];
-function cd(m) { m = Math.min(m, 3.9); let i = 0; while (G7M[i + 1] < m) i++; return G7C[i] + (G7C[i + 1] - G7C[i]) * (m - G7M[i]) / (G7M[i + 1] - G7M[i]); }
+const G1M = [0,.05,.1,.15,.2,.25,.3,.35,.4,.45,.5,.55,.6,.7,.725,.75,.775,.8,.825,.85,.875,.9,.925,.95,.975,1,1.025,1.05,1.075,1.1,1.125,1.15,1.2,1.25,1.3,1.35,1.4,1.45,1.5,1.55,1.6,1.65,1.7,1.75,1.8,1.85,1.9,1.95,2,2.05,2.1,2.15,2.2,2.25,2.3,2.35,2.4,2.45,2.5,2.6,2.7,2.8,2.9,3,3.1,3.2,3.3,3.4,3.5,3.6,3.7,3.8,3.9,4];
+const G1C = [.2629,.2558,.2487,.2413,.2344,.2278,.2214,.2155,.2104,.2061,.2032,.202,.2034,.2165,.223,.2313,.2417,.2546,.2706,.2901,.3136,.3415,.3734,.4084,.4448,.4805,.5136,.5427,.5677,.5883,.6053,.6191,.6393,.6518,.6589,.6621,.6625,.6607,.6573,.6528,.6474,.6413,.6347,.628,.621,.6141,.6072,.6003,.5934,.5867,.5804,.5743,.5685,.563,.5577,.5527,.5481,.5438,.5397,.5325,.5264,.5211,.5168,.5133,.5105,.5084,.5067,.5054,.504,.503,.5022,.5016,.501,.5006];
+function cd(m, g1) { const X = g1 ? G1M : G7M, Y = g1 ? G1C : G7C; m = Math.min(m, 3.9); let i = 0; while (X[i + 1] < m) i++; return Y[i] + (Y[i + 1] - Y[i]) * (m - X[i]) / (X[i + 1] - X[i]); }
+const modele = c => c.modele === 'G1' ? 'G1' : 'G7';
+/* Répertoire .22 LR : BC publiés par les fabricants (G1), V0 = vitesse annoncée dans leur canon d'essai. est = estimation (voir note). */
+const REP22 = [
+  ['Lapua', 'Center-X', 327, .172], ['Lapua', 'Midas+', 327, .172], ['Lapua', 'X-Act', 327, .172], ['Lapua', 'Long Range', 337, .172], ['Lapua', 'Polar Biathlon', 337, .172],
+  ['SK', 'Standard Plus', 327, .172], ['SK', 'Rifle Match', 327, .172], ['SK', 'Long Range Match', 335, .172], ['SK', 'Semi Auto', 345, .172], ['SK', 'High Velocity Match', 385, .172],
+  ['RWS', 'R100', 345, .136], ['RWS', 'Special Match', 330, .132], ['RWS', 'Target Rifle', 330, .132], ['RWS', 'Biathlon Competition', 320, .136], ['RWS', 'Rifle Match', 330, .109, 1], ['RWS', 'Rifle Match S', 345, .109, 1], ['RWS', 'Subsonic HP', 315, .105],
+  ['GECO', 'Rifle', 330, .137, 1],
+  ['Eley', 'Tenex / Match / Team', 323, .13, 2], ['Eley', 'Subsonic HP', 311, .11, 2],
+  ['CCI', 'Standard Velocity', 326, .12], ['CCI', 'Mini-Mag 40 gr', 376, .13], ['CCI', 'Blazer 40 gr', 376, .133], ['CCI', 'Stinger 32 gr', 500, .084, 0, 32],
+  ['Federal', 'Gold Medal Match', 329, .138], ['Sellier & Bellot', 'Standard / Club', 330, .131]];
+const REPNOTE = ['', 'BC calculé à partir des vitesses publiées par le fabricant', 'Eley publie 0,112 en modèle RA4 (non géré) : valeur G1 estimée, à recaler par le tir'];
 const Z0 = { eau: .0002, neige: .001, prairie: .03, culture: .1, broussailles: .25, village: .5, foret: 1 };
 const ZN = { eau: 'Eau', neige: 'Neige / glace', prairie: 'Prairie, herbe rase', culture: 'Cultures, hautes herbes', broussailles: 'Broussailles, vergers', village: 'Village, bâtiments', foret: 'Bois, forêt' };
 /* 3D point-mass, G7, RK4 in the line-of-sight frame; wind can change along the path with the ground */
@@ -154,7 +167,7 @@ function solve(a, c, v0, E, bm = 1, dm = 1) {
   const T = E.T ?? 15, P = E.P || 1013, hum = E.hum ?? 50, g = 9.80665;
   const es = 6.1078 * 10 ** (7.5 * T / (T + 237.3)), pv = hum / 100 * es;
   const rho = ((P - pv) * 100 / 287.058 + pv * 100 / 461.495) / (T + 273.15), cs = 331.3 * Math.sqrt(1 + T / 273.15);
-  const k = rho * Math.PI / (8 * c.bc * bm * 703.0696);
+  const k = rho * Math.PI / (8 * c.bc * bm * 703.0696), g1 = modele(c) === 'G1';
   const Lc = c.long / 25.4 / .264, tw = (a.pas || 8) / .264;
   const sg = 30 * c.grains / (tw * tw * .264 ** 3 * Lc * (1 + Lc * Lc)) * Math.cbrt(v0 * 3.28084 / 2800) * ((T * 1.8 + 32 + 460) / 519) * (1013.25 / P);
   const h = (a.haut || 50) / 1000, zero = Math.max(10, Math.round(a.zero || 100)), th = (E.ang || 0) * Math.PI / 180;
@@ -164,7 +177,7 @@ function solve(a, c, v0, E, bm = 1, dm = 1) {
   const wf = (x, zag) => { if (!zones.length) return 1; const zn = zones.find(z => x <= z.to) || zones[zones.length - 1], z0 = Z0[zn.type] || .03; return Lb * Math.log(Math.max(zag, .5) / z0) / Math.log(60 / z0); };
   function run(al, xm, gx, gy, wind) {
     const dt = .0005, out = []; let s = [0, -h, 0, v0 * Math.cos(al), v0 * Math.sin(al), 0], t = 0, nx = 1;
-    const der = S => { const f = wind ? wf(S[0], h0 + S[1]) : 0, rx = S[3] + wh * f, ry = S[4], rz = S[5] + wc * f, vr = Math.hypot(rx, ry, rz), kk = k * cd(vr / cs) * vr; return [S[3], S[4], S[5], -kk * rx + gx, -kk * ry + gy, -kk * rz]; };
+    const der = S => { const f = wind ? wf(S[0], h0 + S[1]) : 0, rx = S[3] + wh * f, ry = S[4], rz = S[5] + wc * f, vr = Math.hypot(rx, ry, rz), kk = k * cd(vr / cs, g1) * vr; return [S[3], S[4], S[5], -kk * rx + gx, -kk * ry + gy, -kk * rz]; };
     while (s[0] < xm + 1 && t < 8) {
       const k1 = der(s), k2 = der(s.map((v, i) => v + k1[i] * dt / 2)), k3 = der(s.map((v, i) => v + k2[i] * dt / 2)), k4 = der(s.map((v, i) => v + k3[i] * dt));
       const s1 = s.map((v, i) => v + dt / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
@@ -257,8 +270,17 @@ function bindCards(a, redraw) {
   app.querySelectorAll('[data-okdel]').forEach(b => b.onclick = () => { a.series = a.series.filter(s => s.id !== b.dataset.okdel); st.del = null; save('Série supprimée'); redraw(); });
   app.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { st.form = JSON.parse(JSON.stringify(a.series.find(s => s.id === b.dataset.ed))); location.hash = 'a-' + a.id + '-serie'; });
 }
-function chargeForm(c) { const v = k => c && c[k] != null ? esc(String(c[k]).replace('.', ',')) : ''; return `<div class="card" style="margin-top:10px"><div class="grid"><div><label for="cn">Nom court</label><input id="cn" placeholder="ex. Lapua 136 · N150 2,48 g" value="${c ? esc(c.nom) : ''}"></div><div class="grid g2"><div><label for="cb">Balle</label><input id="cb" value="${c ? esc(c.balle || '') : ''}"></div><div><label for="cp">Poudre</label><input id="cp" value="${c ? esc(c.poudre || '') : ''}"></div></div><div class="grid g4"><div><label for="cg">Poids (gr)</label><input id="cg" inputmode="decimal" value="${v('grains')}"></div><div><label for="cl">Long. balle (mm)</label><input id="cl" inputmode="decimal" value="${v('long')}"></div><div><label for="cc">BC G7</label><input id="cc" inputmode="decimal" value="${v('bc')}"></div><div><label for="co">OAL</label><input id="co" inputmode="decimal" value="${c ? esc(c.oal || '') : ''}"></div></div><button type="button" class="btn b-amb" id="cok">${c ? 'Enregistrer la charge' : 'Ajouter la charge'}</button></div></div>`; }
-function readCharge(a, c) { const n = $('#cn').value.trim(); if (!n) return null; const o = { nom: n, balle: $('#cb').value, poudre: $('#cp').value, grains: num($('#cg').value) || 140, long: num($('#cl').value) || 34, bc: num($('#cc').value) || .3, oal: $('#co').value };
+function chargeForm(c) { const v = k => c && c[k] != null ? esc(String(c[k]).replace('.', ',')) : ''; const m = c ? modele(c) : 'G7';
+  return `<div class="card" style="margin-top:10px"><div class="grid">
+  <div><label for="crep">Munition du commerce (.22 LR)</label><select id="crep"><option value="">— Choisir dans le répertoire —</option>${REP22.map((r, i) => `<option value="${i}">${esc(r[0] + ' ' + r[1])} · ${r[2]} m/s · G1 ${fr(r[3], 3)}${r[4] ? ' *' : ''}</option>`).join('')}</select><p class="lab" id="crepn" style="margin:4px 0 0"></p></div>
+  <div><label for="cn">Nom court</label><input id="cn" placeholder="ex. Lapua 136 · N150 2,48 g" value="${c ? esc(c.nom) : ''}"></div><div class="grid g2"><div><label for="cb">Balle</label><input id="cb" value="${c ? esc(c.balle || '') : ''}"></div><div><label for="cp">Poudre</label><input id="cp" value="${c ? esc(c.poudre || '') : ''}"></div></div>
+  <div class="grid g3"><div><label for="cg">Poids (gr)</label><input id="cg" inputmode="decimal" value="${v('grains')}"></div><div><label for="cl">Long. balle (mm)</label><input id="cl" inputmode="decimal" value="${v('long')}"></div><div><label for="co">OAL</label><input id="co" inputmode="decimal" value="${c ? esc(c.oal || '') : ''}"></div></div>
+  <div class="grid g2"><div><label for="cc">BC</label><input id="cc" inputmode="decimal" value="${v('bc')}"></div><div><label for="cmod">Modèle</label><select id="cmod"><option value="G7" ${m === 'G7' ? 'selected' : ''}>G7 (balles boat-tail)</option><option value="G1" ${m === 'G1' ? 'selected' : ''}>G1 (.22 LR, culot plat)</option></select></div></div>
+  <button type="button" class="btn b-amb" id="cok">${c ? 'Enregistrer la charge' : 'Ajouter la charge'}</button></div></div>`; }
+function bindRep() { const s = $('#crep'); if (!s) return; s.onchange = () => { const r = REP22[+s.value]; if (!r) return; const set = (id, x) => { $('#' + id).value = x; };
+  set('cn', r[0] + ' ' + r[1]); set('cb', (r[5] || 40) + ' gr'); set('cp', 'Usine · V0 ' + r[2] + ' m/s'); set('cg', r[5] || 40); set('cl', r[5] ? '10,5' : '11,5'); set('co', '25,4'); set('cc', fr(r[3], 3)); set('cmod', 'G1');
+  $('#crepn').textContent = 'BC fabricant (G1). ' + (REPNOTE[r[4] || 0] ? REPNOTE[r[4]] + '. ' : '') + 'Ta vitesse réelle viendra de ton chrono.'; }; }
+function readCharge(a, c) { const n = $('#cn').value.trim(); if (!n) return null; const o = { nom: n, balle: $('#cb').value, poudre: $('#cp').value, grains: num($('#cg').value) || 140, long: num($('#cl').value) || 34, bc: num($('#cc').value) || .3, modele: $('#cmod').value, oal: $('#co').value };
   if (c) { Object.assign(c, o); return c.id; } const id = uid(); a.charges.push(Object.assign({ id, masse: '' }, o)); return id; }
 function armeForm(a) { return `<form class="card" id="fa" style="margin-top:12px"><h2 style="margin-bottom:12px">${a ? 'Modifier l\'arme' : 'Nouvelle arme'}</h2>
     <div class="grid"><div><label for="an">Nom</label><input id="an" required placeholder="ex. Tikka T3x" value="${a ? esc(a.nom) : ''}"></div>
@@ -280,7 +302,7 @@ function charges(a) {
   const ea = $('#ea'); if (ea) ea.onclick = () => { st.editArme = true; charges(a); };
   const fa = $('#fa'); if (fa) { $('#acx').onclick = () => { st.editArme = false; charges(a); }; fa.onsubmit = e => { e.preventDefault(); readArme(a); st.editArme = false; save('Arme modifiée'); charges(a); }; }
   const nc = $('#nc'); if (nc) nc.onclick = () => { st.addCharge = true; charges(a); };
-  const cok = $('#cok'); if (cok) cok.onclick = () => { const id = readCharge(a); if (!id) return; st.addCharge = false; save('Charge ajoutée'); charges(a); };
+  bindRep(); const cok = $('#cok'); if (cok) cok.onclick = () => { const id = readCharge(a); if (!id) return; st.addCharge = false; save('Charge ajoutée'); charges(a); };
 }
 function chargeView(a, c) {
   const K = know(a, c), ser = sorted(a).filter(s => s.charge === c.id), withShots = ser.filter(s => s.shots && s.shots.length);
@@ -293,7 +315,7 @@ function chargeView(a, c) {
     <div class="kpi"><div class="num ${K.sd ? (K.sd <= 4 ? 'gr' : K.sd <= 7 ? 'amb' : 'red') : ''}">${K.sd ? fr(K.sd) : '—'}</div><div class="lab">SD (${K.shots} coups chrono)</div></div>
     <div class="kpi"><div class="num">${es.length ? fr(mean(es)) : '—'}</div><div class="lab">ES moyen</div></div>
     <div class="kpi"><div class="num">${K.sens ? fr(K.sens, 2) : '—'}</div><div class="lab">m/s par °C</div></div>
-    <div class="kpi"><div class="num">${fr(c.bc, 3)}</div><div class="lab">BC G7</div></div></div>
+    <div class="kpi"><div class="num">${fr(c.bc, 3)}</div><div class="lab">BC ${modele(c)}</div></div></div>
   ${st.editCharge === c.id ? chargeForm(c) : '<button class="btn b-out" id="ec" style="width:100%;margin-top:10px">Modifier la charge (poids, BC, OAL…)</button>'}
   <div class="card" style="margin-top:12px"><h2>Vitesse coup par coup</h2>${withShots.length ? '<div class="fig"><svg id="sv" role="img" aria-label="Vitesse de chaque coup, par série"></svg></div>' : '<p class="lab">Importe un fichier chrono dans une série pour voir la courbe.</p>'}</div>
   <div class="day"><h2>Séries</h2><a class="btn b-out" href="#a-${a.id}-serie" id="ns" style="display:flex;align-items:center;color:var(--ink);text-decoration:none">+ Série</a></div>
@@ -302,7 +324,7 @@ function chargeView(a, c) {
   $('#ns').onclick = () => { st.form = Object.assign(blank(a), { armeId: a.id, charge: c.id }); };
   $('#oc').onclick = () => openCalc(a, c);
   const ec = $('#ec'); if (ec) ec.onclick = () => { st.editCharge = c.id; chargeView(a, c); };
-  const cok = $('#cok'); if (cok) cok.onclick = () => { if (!readCharge(a, c)) return; st.editCharge = null; save('Charge modifiée'); chargeView(a, c); };
+  bindRep(); const cok = $('#cok'); if (cok) cok.onclick = () => { if (!readCharge(a, c)) return; st.editCharge = null; save('Charge modifiée'); chargeView(a, c); };
   const s = $('#sv'); if (s) { const cols = ['#4CC0F2', '#FFB826', '#40E08C', '#E87BD0', '#F25959'];
     const plot = () => { const W = s.clientWidth, H = s.clientHeight; if (!W) return; const all = withShots.flatMap(x => x.shots), lo = Math.floor(Math.min(...all) / 5) * 5 - 5, hi = Math.ceil(Math.max(...all) / 5) * 5 + 5, n = Math.max(...withShots.map(x => x.shots.length)); const X = i => 40 + i * (W - 50) / Math.max(1, n - 1), Y = v => 10 + (hi - v) / (hi - lo) * (H - 30);
       s.innerHTML = [lo, (lo + hi) / 2, hi].map(v => `<line x1="40" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#323A48"/><text x="0" y="${Y(v) + 4}" fill="#9AA5B5" font-size="12">${Math.round(v)}</text>`).join('') + withShots.map((x, k) => `<polyline fill="none" stroke="${cols[k % 5]}" stroke-width="2.5" stroke-linejoin="round" points="${x.shots.map((v, i) => X(i) + ',' + Y(v)).join(' ')}"/>`).join(''); };
@@ -422,7 +444,7 @@ function serie(a) {
   const keep = () => { const g = id => { const e = $('#' + id); return e ? e.value : undefined; }; Object.assign(f, { date: g('fd'), lieu: g('fl'), dist: g('fdi'), temp: g('ft'), groupe: g('fg'), hausse: g('fh'), derive: g('fde'), notes: g('fn'), nettoye: $('#fc').checked }); if ($('#fv')) Object.assign(f, { v: g('fv'), sd: g('fsd'), es: g('fes') }); };
   app.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { keep(); f.charge = b.dataset.c; serie(a); });
   $('#nc').onclick = () => { keep(); st.addCharge = !st.addCharge; serie(a); };
-  const cok = $('#cok'); if (cok) cok.onclick = () => { keep(); const id = readCharge(a); if (!id) return; f.charge = id; st.addCharge = false; save('Charge ajoutée'); serie(a); };
+  bindRep(); const cok = $('#cok'); if (cok) cok.onclick = () => { keep(); const id = readCharge(a); if (!id) return; f.charge = id; st.addCharge = false; save('Charge ajoutée'); serie(a); };
   $('#cm').onclick = () => { keep(); f.coups = Math.max(1, f.coups - 1); serie(a); };
   $('#cpl').onclick = () => { keep(); f.coups++; serie(a); };
   const useSes = x => { const shots = x.shots; f.shots = shots; f.coups = shots.length; f.v = fr(mean(shots)); f.sd = +sdev(shots).toFixed(1); f.es = +(Math.max(...shots) - Math.min(...shots)).toFixed(1); if (x.date) f.date = x.date; if (x.heure) f.heure = x.heure;
@@ -488,7 +510,7 @@ function calcul(a, c) {
   <div class="grid g3" style="margin-top:12px" id="sub"></div>
   ${done.length ? `<h2 style="margin:20px 0 8px">Vérifications</h2><div class="scroll"><table><thead><tr><th>Date</th><th>Dist.</th><th>Cible</th><th>Proposé</th><th>Réel</th><th></th></tr></thead><tbody>${done.map(v => `<tr><td>${new Date(v.date).toLocaleDateString('fr-FR')}</td><td>${v.dist} m</td><td>${v.cible ? v.cible + ' cm' : '—'}</td><td>${v.propH} / ${v.propD}</td><td>${v.realH} / ${v.realD}</td><td><button class="btn b-out" data-x="${v.id}" aria-label="Supprimer cette vérification" style="min-height:36px;padding:0 10px">✕</button></td></tr>`).join('')}</tbody></table></div>` : ''}
   <h2 style="margin:20px 0 8px">Table de tir</h2><div class="scroll"><table><thead><tr><th>Distance</th><th>Hausse</th><th>±</th><th>Dérive</th><th>m/s</th></tr></thead><tbody id="tb"></tbody></table></div>
-  <p class="note">Clics de 0,1 MRAD, dérive + = droite. Calcul 3D point-masse (G7), avec humidité, angle de tir, vent de travers et de face, saut aérodynamique, dérive gyroscopique, Coriolis et vent recalculé selon le terrain. « ± » = dispersion verticale due au SD de ta munition. Chaque correction recale le modèle : sous 600 m la vitesse, au-delà le BC, et la dérive par vent.</p></div>`;
+  <p class="note">Clics de 0,1 MRAD, dérive + = droite. Calcul 3D point-masse (G7, ou G1 si la charge l\'indique), avec humidité, angle de tir, vent de travers et de face, saut aérodynamique, dérive gyroscopique, Coriolis et vent recalculé selon le terrain. « ± » = dispersion verticale due au SD de ta munition. Chaque correction recale le modèle : sous 600 m la vitesse, au-delà le BC, et la dérive par vent.</p></div>`;
   const cond = () => { C.T = num($('#rt').value); if (C.T === '') C.T = 15; C.P = num($('#rp').value) || 1013; C.hum = num($('#ru').value); if (C.hum === '') C.hum = 50; C.ang = num($('#ra').value) || 0; C.W = num($('#rw').value) || 0; C.H = num($('#rh').value); if (C.H === '' ) C.H = 3; C.H = ((C.H % 12) + 12) % 12 || 12; C.az = num($('#rz').value); C.lat = num($('#rl').value); if (C.lat === '') C.lat = 48.7; C.h0 = num($('#rg').value) || 1;
     C.zones.forEach((z, i) => { z.to = num($('#zt' + i).value) || 0; z.type = $('#zs' + i).value; }); };
   const env = () => ({ T: C.T, P: C.P, hum: C.hum, ang: C.ang, W: C.W, H: C.H, az: C.az, lat: C.lat, h0: C.h0, zones: C.zones.map(z => ({ ...z })) });
