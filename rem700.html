@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rem 700 · 6,5 CM</title><meta name="theme-color" content="#1C2129"><link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:dark;--bg:#1C2129;--card:#252B36;--line:#323A48;--deep:#14181F;--ink:#E6EAF0;--mut:#9AA5B5;--amb:#FFB826}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,"Segoe UI",sans-serif}
+main{max-width:560px;margin:auto;padding:14px}
+h1{font-size:22px;margin:0}.mut{color:var(--mut);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+label{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
+input{width:100%;min-height:44px;background:var(--deep);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;font-size:17px;color:inherit}
+input:focus-visible{outline:3px solid #4CC0F2}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:5px 6px;text-align:right;border-bottom:1px solid var(--line)}th{font-size:12px;color:var(--mut)}
+th:first-child,td:first-child{text-align:left}td input{max-width:100px;min-height:38px}
+.c{font-size:24px;font-weight:700;color:var(--amb)}
+</style></head><body><main>
+<h1>Rem 700 · 6,5 Creedmoor</h1>
+<p class="mut" style="margin:4px 0 0">Lapua Scenar-L 136 gr · G7 0,274 · zéro 100 m · lunette 50,8 mm · pas 8" · clic 0,1 mrad</p>
+<div class="card"><div class="row">
+<div><label for="t">Température (°C)</label><input id="t" inputmode="decimal"></div>
+<div><label for="p">Pression (hPa)</label><input id="p" inputmode="numeric"></div>
+<div><label>V0 utilisée</label><div id="v" class="c" style="font-size:22px;padding-top:6px"></div></div>
+<div><label for="w">Vent (m/s)</label><input id="w" inputmode="decimal"></div>
+<div><label for="h">Vient de (h)</label><input id="h" inputmode="decimal"></div>
+<div><label for="u">Humidité (%)</label><input id="u" inputmode="numeric"></div>
+</div><p class="mut" style="margin:8px 0 0">Poudre = air. V0 interpolée : 9 °C → 891 m/s, 25 °C → 899 m/s.</p></div>
+<div class="card"><table><thead><tr><th>Distance (m)</th><th>Hausse (clics)</th><th>Vent (clics)</th></tr></thead><tbody id="tb"></tbody></table></div>
+</main><script>
+'use strict';
+const $ = s => document.querySelector(s);
+const fr = (x, d = 1) => Number(x).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const num = v => { const x = parseFloat(String(v).replace(',', '.')); return isNaN(x) ? null : x; };
+const G7M = [0,.5,.6,.7,.75,.8,.85,.9,.925,.95,.975,1,1.025,1.05,1.1,1.15,1.2,1.3,1.4,1.5,1.6,1.7,1.8,1.9,2,2.2,2.4,2.6,2.8,3,4];
+const G7C = [.1198,.1194,.1194,.1202,.1215,.1242,.1306,.1464,.166,.2054,.2993,.3803,.4015,.4043,.4014,.3955,.3884,.3732,.358,.344,.3315,.3209,.3117,.3042,.298,.2864,.2752,.2643,.2533,.2424,.2424];
+const G1M = [0,.05,.1,.15,.2,.25,.3,.35,.4,.45,.5,.55,.6,.7,.725,.75,.775,.8,.825,.85,.875,.9,.925,.95,.975,1,1.025,1.05,1.075,1.1,1.125,1.15,1.2,1.25,1.3,1.35,1.4,1.45,1.5,1.55,1.6,1.65,1.7,1.75,1.8,1.85,1.9,1.95,2,2.05,2.1,2.15,2.2,2.25,2.3,2.35,2.4,2.45,2.5,2.6,2.7,2.8,2.9,3,3.1,3.2,3.3,3.4,3.5,3.6,3.7,3.8,3.9,4];
+const G1C = [.2629,.2558,.2487,.2413,.2344,.2278,.2214,.2155,.2104,.2061,.2032,.202,.2034,.2165,.223,.2313,.2417,.2546,.2706,.2901,.3136,.3415,.3734,.4084,.4448,.4805,.5136,.5427,.5677,.5883,.6053,.6191,.6393,.6518,.6589,.6621,.6625,.6607,.6573,.6528,.6474,.6413,.6347,.628,.621,.6141,.6072,.6003,.5934,.5867,.5804,.5743,.5685,.563,.5577,.5527,.5481,.5438,.5397,.5325,.5264,.5211,.5168,.5133,.5105,.5084,.5067,.5054,.504,.503,.5022,.5016,.501,.5006];
+function cd(m, g1) { const X = g1 ? G1M : G7M, Y = g1 ? G1C : G7C; m = Math.min(m, 3.9); let i = 0; while (X[i + 1] < m) i++; return Y[i] + (Y[i + 1] - Y[i]) * (m - X[i]) / (X[i + 1] - X[i]); }
+const modele = c => c.modele === 'G1' ? 'G1' : 'G7';
+/* Répertoire .22 LR : BC publiés par les fabricants (G1), V0 = vitesse annoncée dans leur canon d'essai. est = estimation (voir note). */
+const REP22 = [
+  ['Lapua', 'Center-X', 327, .172], ['Lapua', 'Midas+', 327, .172], ['Lapua', 'X-Act', 327, .172], ['Lapua', 'Long Range', 337, .172], ['Lapua', 'Polar Biathlon', 337, .172],
+  ['SK', 'Standard Plus', 327, .172], ['SK', 'Rifle Match', 327, .172], ['SK', 'Long Range Match', 335, .172], ['SK', 'Semi Auto', 345, .172], ['SK', 'High Velocity Match', 385, .172],
+  ['RWS', 'R100', 345, .136], ['RWS', 'Special Match', 330, .132], ['RWS', 'Target Rifle', 330, .132], ['RWS', 'Biathlon Competition', 320, .136], ['RWS', 'Rifle Match', 330, .109, 1], ['RWS', 'Rifle Match S', 345, .109, 1], ['RWS', 'Subsonic HP', 315, .105],
+  ['GECO', 'Rifle', 330, .137, 1],
+  ['Eley', 'Tenex / Match / Team', 323, .13, 2], ['Eley', 'Subsonic HP', 311, .11, 2],
+  ['CCI', 'Standard Velocity', 326, .12], ['CCI', 'Mini-Mag 40 gr', 376, .13], ['CCI', 'Blazer 40 gr', 376, .133], ['CCI', 'Stinger 32 gr', 500, .084, 0, 32],
+  ['Federal', 'Gold Medal Match', 329, .138], ['Sellier & Bellot', 'Standard / Club', 330, .131]];
+const REPNOTE = ['', 'BC calculé à partir des vitesses publiées par le fabricant', 'Eley publie 0,112 en modèle RA4 (non géré) : valeur G1 estimée, à recaler par le tir'];
+const Z0 = { eau: .0002, neige: .001, prairie: .03, culture: .1, broussailles: .25, village: .5, foret: 1 };
+const ZN = { eau: 'Eau', neige: 'Neige / glace', prairie: 'Prairie, herbe rase', culture: 'Cultures, hautes herbes', broussailles: 'Broussailles, vergers', village: 'Village, bâtiments', foret: 'Bois, forêt' };
+/* 3D point-mass, G7, RK4 in the line-of-sight frame; wind can change along the path with the ground */
+function solve(a, c, v0, E, bm = 1, dm = 1) {
+  const T = E.T ?? 15, P = E.P || 1013, hum = E.hum ?? 50, g = 9.80665;
+  const es = 6.1078 * 10 ** (7.5 * T / (T + 237.3)), pv = hum / 100 * es;
+  const rho = ((P - pv) * 100 / 287.058 + pv * 100 / 461.495) / (T + 273.15), cs = 331.3 * Math.sqrt(1 + T / 273.15);
+  const k = rho * Math.PI / (8 * c.bc * bm * 703.0696), g1 = modele(c) === 'G1';
+  const Lc = c.long / 25.4 / .264, tw = (a.pas || 8) / .264;
+  const sg = 30 * c.grains / (tw * tw * .264 ** 3 * Lc * (1 + Lc * Lc)) * Math.cbrt(v0 * 3.28084 / 2800) * ((T * 1.8 + 32 + 460) / 519) * (1013.25 / P);
+  const h = (a.haut || 50) / 1000, zero = Math.max(10, Math.round(a.zero || 100)), th = (E.ang || 0) * Math.PI / 180;
+  const W = E.W || 0, cl = (E.H || 3) * Math.PI / 6, wc = W * Math.sin(cl), wh = W * Math.cos(cl);
+  const zones = (E.zones || []).filter(z => z.to > 0).sort((p, q) => p.to - q.to), h0 = E.h0 ?? 1;
+  const z0s = zones.length ? Z0[zones[0].type] || .03 : .03, Lb = Math.log(60 / z0s) / Math.log(2 / z0s);
+  const wf = (x, zag) => { if (!zones.length) return 1; const zn = zones.find(z => x <= z.to) || zones[zones.length - 1], z0 = Z0[zn.type] || .03; return Lb * Math.log(Math.max(zag, .5) / z0) / Math.log(60 / z0); };
+  function run(al, xm, gx, gy, wind) {
+    const dt = .0005, out = []; let s = [0, -h, 0, v0 * Math.cos(al), v0 * Math.sin(al), 0], t = 0, nx = 1;
+    const der = S => { const f = wind ? wf(S[0], h0 + S[1]) : 0, rx = S[3] + wh * f, ry = S[4], rz = S[5] + wc * f, vr = Math.hypot(rx, ry, rz), kk = k * cd(vr / cs, g1) * vr; return [S[3], S[4], S[5], -kk * rx + gx, -kk * ry + gy, -kk * rz]; };
+    while (s[0] < xm + 1 && t < 8) {
+      const k1 = der(s), k2 = der(s.map((v, i) => v + k1[i] * dt / 2)), k3 = der(s.map((v, i) => v + k2[i] * dt / 2)), k4 = der(s.map((v, i) => v + k3[i] * dt));
+      const s1 = s.map((v, i) => v + dt / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
+      while (nx <= s1[0] && nx <= xm) { const f = (nx - s[0]) / (s1[0] - s[0]); out[nx] = { y: s[1] + f * (s1[1] - s[1]), z: s[2] + f * (s1[2] - s[2]), t: t + f * dt, v: Math.hypot(s[3] + f * (s1[3] - s[3]), s[4] + f * (s1[4] - s[4])) }; nx++; }
+      s = s1; t += dt;
+    }
+    return out;
+  }
+  let al = h / zero; for (let i = 0; i < 4; i++) { const o = run(al, zero, 0, -g, false); al -= o[zero].y / zero; }
+  const out = run(al, 1200, -g * Math.sin(th), -g * Math.cos(th), true);
+  const lat = (E.lat ?? 48.7) * Math.PI / 180, az = E.az === '' || E.az == null ? null : E.az * Math.PI / 180, om = 7.292115e-5;
+  const AJ = (.01 * sg - .0024 * Lc + .032) * .6508;
+  return x => { x = Math.min(1200, Math.max(1, Math.round(x))); const p = out[x] || out[out.length - 1];
+    const spin = 1.25 * (sg + 1.2) * p.t ** 1.83 * .0254, corH = om * x * p.t * Math.sin(lat), corV = az == null ? 0 : om * x * p.t * Math.cos(lat) * Math.sin(az);
+    const hf = (-(p.y + corV) / x * 1000 + AJ * wc) * 10, df = dm * (-p.z / x * 1e4) - (spin + corH) / x * 1e4;
+    return { hf, df, h: Math.round(hf), d: Math.round(df), v: p.v, e: .5 * c.grains * 6.479891e-5 * p.v ** 2, m: p.v / cs, sg, t: p.t }; };
+}
+
+
+const ARME = { zero: 100, haut: 50.8, pas: 8 }, BAL = { bc: .274, modele: 'G7', grains: 136, long: 32 };
+const MVT = [[9, 891], [25, 899]];
+const mv = T => { const [[t1, v1], [t2, v2]] = MVT; return v1 + (v2 - v1) * (T - t1) / (t2 - t1); };
+let S; try { S = JSON.parse(localStorage.getItem('rem700')); } catch (e) {}
+S = S || {}; S = Object.assign({ T: 15, P: 1013, W: 0, H: 3, U: 50, d: [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200] }, S);
+$('#t').value = fr(S.T, 0); $('#p').value = S.P; $('#w').value = fr(S.W); $('#h').value = S.H; $('#u').value = S.U;
+$('#tb').innerHTML = S.d.map((d, i) => `<tr><td><input data-i="${i}" inputmode="numeric" value="${d}"></td><td class="c" id="c${i}"></td><td id="m${i}"></td></tr>`).join('');
+function calc() {
+  const v0 = mv(S.T), sol = solve(ARME, BAL, v0, { T: S.T, P: S.P, hum: S.U, W: S.W, H: S.H });
+  $('#v').textContent = fr(v0, 0) + ' m/s';
+  S.d.forEach((d, i) => { const m = sol(d).hf / 10; $('#c' + i).textContent = Math.round(m * 10) + (m < 0 ? ' B' : ' H'); const w = Math.round(sol(d).df); $('#m' + i).textContent = w ? Math.abs(w) + (w > 0 ? ' D' : ' G') : '0'; });
+  try { localStorage.setItem('rem700', JSON.stringify(S)); } catch (e) {}
+}
+$('#t').oninput = () => { const v = num($('#t').value); if (v != null && v > -30 && v < 55) { S.T = v; calc(); } };
+$('#p').oninput = () => { const v = num($('#p').value); if (v > 700 && v < 1100) { S.P = v; calc(); } };
+document.querySelectorAll('[data-i]').forEach(e => e.oninput = () => { const v = num(e.value); if (v >= 10 && v <= 1500) { S.d[+e.dataset.i] = v; calc(); } });
+const bind = (id, k, lo, hi) => $('#' + id).oninput = () => { const v = num($('#' + id).value); if (v != null && v >= lo && v <= hi) { S[k] = v; calc(); } };
+bind('w', 'W', 0, 40); bind('h', 'H', 0, 12); bind('u', 'U', 0, 100);
+calc();
+</script></body></html>
