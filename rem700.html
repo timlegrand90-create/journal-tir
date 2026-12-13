@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Rem 700 · 6,5 CM</title><meta name="theme-color" content="#1C2129"><link rel="icon" href="icon-192.png">
+<title>Rem 700 · 6,5 CM</title><meta name="theme-color" content="#1C2129"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
 <style>
 :root{color-scheme:dark;--bg:#1C2129;--card:#252B36;--line:#323A48;--deep:#14181F;--ink:#E6EAF0;--mut:#9AA5B5;--amb:#FFB826}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,"Segoe UI",sans-serif}
@@ -104,4 +104,5 @@ document.querySelectorAll('[data-i]').forEach(e => e.oninput = () => { const v =
 const bind = (id, k, lo, hi) => $('#' + id).oninput = () => { const v = num($('#' + id).value); if (v != null && v >= lo && v <= hi) { S[k] = v; calc(); } };
 bind('w', 'W', 0, 40); bind('h', 'H', 0, 12); bind('u', 'U', 0, 100);
 calc();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script></body></html>
