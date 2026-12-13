@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>.22 LR · lots triés</title>
+<meta name="theme-color" content="#1C2129">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:dark;--bg:#1C2129;--card:#252B36;--line:#323A48;--deep:#14181F;--ink:#E6EAF0;--mut:#9AA5B5;--amb:#FFB826;--cy:#4CC0F2;--gr:#40E08C;--red:#F25959}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select{font:inherit;color:inherit}
+h1,h2{margin:0;font-weight:700}
+h1{font-size:22px}h2{font-size:17px;margin-bottom:8px}
+header{display:flex;align-items:center;gap:10px;padding:12px 14px}
+header a{color:var(--mut);text-decoration:none;font-size:14px;margin-left:auto}
+main{padding:0 14px 90px;display:grid;gap:14px}
+.pane{display:none;min-width:0}.pane.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+.row{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));align-items:end}
+label{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
+input,select{width:100%;min-height:42px;background:var(--deep);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:16px}
+.btn{min-height:42px;border-radius:10px;border:0;padding:0 14px;font-weight:600;cursor:pointer;background:var(--line)}
+.b-amb{background:var(--amb);color:#1C2129}.b-cy{background:#16242E;color:var(--cy);border:1px solid var(--cy)}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--cy);outline-offset:1px}
+.mut{color:var(--mut);font-size:13px}.amb{color:var(--amb)}.cy{color:var(--cy)}.gr{color:var(--gr)}.red{color:var(--red)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:7px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:12px;color:var(--mut);font-weight:600}
+th:first-child,td:first-child{text-align:left}
+tr.sel td{background:#2E2715}
+tr.click{cursor:pointer}
+.x{background:none;border:0;color:var(--mut);cursor:pointer;font-size:18px;padding:0 4px}
+.big{font-size:34px;font-weight:700;line-height:1}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.kpi{background:var(--deep);border-radius:10px;padding:10px;text-align:center}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr;background:var(--deep);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0)}
+.tabs button{min-height:58px;background:none;border:0;color:var(--mut);font-weight:600;cursor:pointer}
+.tabs button.on{color:var(--amb)}
+#log{font-size:12px;color:var(--mut);margin-top:6px;white-space:pre-wrap}
+@media (min-width:1200px){main{grid-template-columns:minmax(0,1fr) minmax(0,2fr)!important}.calc{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}td{padding:4px 6px}td input{min-height:34px!important}}
+@media (min-width:900px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding-bottom:20px;align-items:start}.pane{display:block}.tabs{display:none}}
+</style>
+</head>
+<body>
+<header><h1>.22 LR · lots triés au poids</h1><a href="./">Journal</a></header>
+<main>
+<section class="pane on" id="p1" aria-label="Lots"></section>
+<section class="pane" id="p2" aria-label="Calcul"></section>
+</main>
+<nav class="tabs"><button class="on" data-p="p1">Munition</button><button data-p="p2">Calcul</button></nav>
+<script src="xero.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const fr = (x, d = 1) => x == null || isNaN(x) ? '—' : Number(x).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
+const sdv = a => a.length < 2 ? null : Math.sqrt(a.reduce((s, x) => s + (x - mean(a)) ** 2, 0) / (a.length - 1));
+const num = v => { const x = parseFloat(String(v).replace(',', '.')); return isNaN(x) ? null : x; };
+const G7M = [0,.5,.6,.7,.75,.8,.85,.9,.925,.95,.975,1,1.025,1.05,1.1,1.15,1.2,1.3,1.4,1.5,1.6,1.7,1.8,1.9,2,2.2,2.4,2.6,2.8,3,4];
+const G7C = [.1198,.1194,.1194,.1202,.1215,.1242,.1306,.1464,.166,.2054,.2993,.3803,.4015,.4043,.4014,.3955,.3884,.3732,.358,.344,.3315,.3209,.3117,.3042,.298,.2864,.2752,.2643,.2533,.2424,.2424];
+const G1M = [0,.05,.1,.15,.2,.25,.3,.35,.4,.45,.5,.55,.6,.7,.725,.75,.775,.8,.825,.85,.875,.9,.925,.95,.975,1,1.025,1.05,1.075,1.1,1.125,1.15,1.2,1.25,1.3,1.35,1.4,1.45,1.5,1.55,1.6,1.65,1.7,1.75,1.8,1.85,1.9,1.95,2,2.05,2.1,2.15,2.2,2.25,2.3,2.35,2.4,2.45,2.5,2.6,2.7,2.8,2.9,3,3.1,3.2,3.3,3.4,3.5,3.6,3.7,3.8,3.9,4];
+const G1C = [.2629,.2558,.2487,.2413,.2344,.2278,.2214,.2155,.2104,.2061,.2032,.202,.2034,.2165,.223,.2313,.2417,.2546,.2706,.2901,.3136,.3415,.3734,.4084,.4448,.4805,.5136,.5427,.5677,.5883,.6053,.6191,.6393,.6518,.6589,.6621,.6625,.6607,.6573,.6528,.6474,.6413,.6347,.628,.621,.6141,.6072,.6003,.5934,.5867,.5804,.5743,.5685,.563,.5577,.5527,.5481,.5438,.5397,.5325,.5264,.5211,.5168,.5133,.5105,.5084,.5067,.5054,.504,.503,.5022,.5016,.501,.5006];
+function cd(m, g1) { const X = g1 ? G1M : G7M, Y = g1 ? G1C : G7C; m = Math.min(m, 3.9); let i = 0; while (X[i + 1] < m) i++; return Y[i] + (Y[i + 1] - Y[i]) * (m - X[i]) / (X[i + 1] - X[i]); }
+const modele = c => c.modele === 'G1' ? 'G1' : 'G7';
+/* Répertoire .22 LR : BC publiés par les fabricants (G1), V0 = vitesse annoncée dans leur canon d'essai. est = estimation (voir note). */
+const REP22 = [
+  ['Lapua', 'Center-X', 327, .172], ['Lapua', 'Midas+', 327, .172], ['Lapua', 'X-Act', 327, .172], ['Lapua', 'Long Range', 337, .172], ['Lapua', 'Polar Biathlon', 337, .172],
+  ['SK', 'Standard Plus', 327, .172], ['SK', 'Rifle Match', 327, .172], ['SK', 'Long Range Match', 335, .172], ['SK', 'Semi Auto', 345, .172], ['SK', 'High Velocity Match', 385, .172],
+  ['RWS', 'R100', 345, .136], ['RWS', 'Special Match', 330, .132], ['RWS', 'Target Rifle', 330, .132], ['RWS', 'Biathlon Competition', 320, .136], ['RWS', 'Rifle Match', 330, .109, 1], ['RWS', 'Rifle Match S', 345, .109, 1], ['RWS', 'Subsonic HP', 315, .105],
+  ['GECO', 'Rifle', 330, .137, 1],
+  ['Eley', 'Tenex / Match / Team', 323, .13, 2], ['Eley', 'Subsonic HP', 311, .11, 2],
+  ['CCI', 'Standard Velocity', 326, .12], ['CCI', 'Mini-Mag 40 gr', 376, .13], ['CCI', 'Blazer 40 gr', 376, .133], ['CCI', 'Stinger 32 gr', 500, .084, 0, 32],
+  ['Federal', 'Gold Medal Match', 329, .138], ['Sellier & Bellot', 'Standard / Club', 330, .131]];
+const REPNOTE = ['', 'BC calculé à partir des vitesses publiées par le fabricant', 'Eley publie 0,112 en modèle RA4 (non géré) : valeur G1 estimée, à recaler par le tir'];
+const Z0 = { eau: .0002, neige: .001, prairie: .03, culture: .1, broussailles: .25, village: .5, foret: 1 };
+const ZN = { eau: 'Eau', neige: 'Neige / glace', prairie: 'Prairie, herbe rase', culture: 'Cultures, hautes herbes', broussailles: 'Broussailles, vergers', village: 'Village, bâtiments', foret: 'Bois, forêt' };
+/* 3D point-mass, G7, RK4 in the line-of-sight frame; wind can change along the path with the ground */
+function solve(a, c, v0, E, bm = 1, dm = 1) {
+  const T = E.T ?? 15, P = E.P || 1013, hum = E.hum ?? 50, g = 9.80665;
+  const es = 6.1078 * 10 ** (7.5 * T / (T + 237.3)), pv = hum / 100 * es;
+  const rho = ((P - pv) * 100 / 287.058 + pv * 100 / 461.495) / (T + 273.15), cs = 331.3 * Math.sqrt(1 + T / 273.15);
+  const k = rho * Math.PI / (8 * c.bc * bm * 703.0696), g1 = modele(c) === 'G1';
+  const Lc = c.long / 25.4 / .264, tw = (a.pas || 8) / .264;
+  const sg = 30 * c.grains / (tw * tw * .264 ** 3 * Lc * (1 + Lc * Lc)) * Math.cbrt(v0 * 3.28084 / 2800) * ((T * 1.8 + 32 + 460) / 519) * (1013.25 / P);
+  const h = (a.haut || 50) / 1000, zero = Math.max(10, Math.round(a.zero || 100)), th = (E.ang || 0) * Math.PI / 180;
+  const W = E.W || 0, cl = (E.H || 3) * Math.PI / 6, wc = W * Math.sin(cl), wh = W * Math.cos(cl);
+  const zones = (E.zones || []).filter(z => z.to > 0).sort((p, q) => p.to - q.to), h0 = E.h0 ?? 1;
+  const z0s = zones.length ? Z0[zones[0].type] || .03 : .03, Lb = Math.log(60 / z0s) / Math.log(2 / z0s);
+  const wf = (x, zag) => { if (!zones.length) return 1; const zn = zones.find(z => x <= z.to) || zones[zones.length - 1], z0 = Z0[zn.type] || .03; return Lb * Math.log(Math.max(zag, .5) / z0) / Math.log(60 / z0); };
+  function run(al, xm, gx, gy, wind) {
+    const dt = .0005, out = []; let s = [0, -h, 0, v0 * Math.cos(al), v0 * Math.sin(al), 0], t = 0, nx = 1;
+    const der = S => { const f = wind ? wf(S[0], h0 + S[1]) : 0, rx = S[3] + wh * f, ry = S[4], rz = S[5] + wc * f, vr = Math.hypot(rx, ry, rz), kk = k * cd(vr / cs, g1) * vr; return [S[3], S[4], S[5], -kk * rx + gx, -kk * ry + gy, -kk * rz]; };
+    while (s[0] < xm + 1 && t < 8) {
+      const k1 = der(s), k2 = der(s.map((v, i) => v + k1[i] * dt / 2)), k3 = der(s.map((v, i) => v + k2[i] * dt / 2)), k4 = der(s.map((v, i) => v + k3[i] * dt));
+      const s1 = s.map((v, i) => v + dt / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
+      while (nx <= s1[0] && nx <= xm) { const f = (nx - s[0]) / (s1[0] - s[0]); out[nx] = { y: s[1] + f * (s1[1] - s[1]), z: s[2] + f * (s1[2] - s[2]), t: t + f * dt, v: Math.hypot(s[3] + f * (s1[3] - s[3]), s[4] + f * (s1[4] - s[4])) }; nx++; }
+      s = s1; t += dt;
+    }
+    return out;
+  }
+  let al = h / zero; for (let i = 0; i < 4; i++) { const o = run(al, zero, 0, -g, false); al -= o[zero].y / zero; }
+  const out = run(al, 1200, -g * Math.sin(th), -g * Math.cos(th), true);
+  const lat = (E.lat ?? 48.7) * Math.PI / 180, az = E.az === '' || E.az == null ? null : E.az * Math.PI / 180, om = 7.292115e-5;
+  const AJ = (.01 * sg - .0024 * Lc + .032) * .6508;
+  return x => { x = Math.min(1200, Math.max(1, Math.round(x))); const p = out[x] || out[out.length - 1];
+    const spin = 1.25 * (sg + 1.2) * p.t ** 1.83 * .0254, corH = om * x * p.t * Math.sin(lat), corV = az == null ? 0 : om * x * p.t * Math.cos(lat) * Math.sin(az);
+    const hf = (-(p.y + corV) / x * 1000 + AJ * wc) * 10, df = dm * (-p.z / x * 1e4) - (spin + corH) / x * 1e4;
+    return { hf, df, h: Math.round(hf), d: Math.round(df), v: p.v, e: .5 * c.grains * 6.479891e-5 * p.v ** 2, m: p.v / cs, sg, t: p.t }; };
+}
+
+function parseFit(buf) {
+  const d = new DataView(buf), hs = d.getUint8(0), size = d.getUint32(4, true), end = Math.min(hs + size, buf.byteLength), defs = {}, shots = [];
+  let p = hs, ses = null, t0 = null;
+  const rd = (bt, sz, le, o) => { const b = bt & 31; if (sz === 1) return b === 1 ? d.getInt8(o) : d.getUint8(o); if (sz === 2) return b === 3 || b === 11 ? d.getInt16(o, le) : d.getUint16(o, le); if (sz === 4) return b === 5 ? d.getInt32(o, le) : b === 8 ? d.getFloat32(o, le) : d.getUint32(o, le); return null; };
+  while (p < end) {
+    const h = d.getUint8(p++);
+    if (!(h & 0x80) && (h & 0x40)) {
+      const dev = h & 0x20; p++; const le = d.getUint8(p++) === 0, g = d.getUint16(p, le); p += 2; const n = d.getUint8(p++), fl = [];
+      for (let i = 0; i < n; i++, p += 3) fl.push([d.getUint8(p), d.getUint8(p + 1), d.getUint8(p + 2)]);
+      let dz = 0; if (dev) { const nd = d.getUint8(p++); for (let i = 0; i < nd; i++, p += 3) dz += d.getUint8(p + 1); }
+      defs[h & 15] = { g, le, fl, dz }; continue;
+    }
+    const df = defs[h & 0x80 ? (h >> 5) & 3 : h & 15]; if (!df) break;
+    const r = {}; for (const [num, sz, bt] of df.fl) { r[num] = rd(bt, sz, df.le, p); p += sz; } p += df.dz;
+    if (df.g === 387) ses = r;
+    if (df.g === 388 && r[0] != null && r[0] !== 0xFFFFFFFF) { shots.push({ n: r[1], v: r[0] / 1000 }); if (t0 == null && r[253] != null) t0 = r[253]; }
+  }
+  if (!shots.length) return null;
+  shots.sort((a, b) => a.n - b.n);
+  const ts = (t0 ?? (ses && ses[253])), dt = ts != null ? new Date((ts + 631065600) * 1000) : null;
+  const pad = x => String(x).padStart(2, '0');
+  return { shots: shots.map(s => Math.round(s.v * 10) / 10), grains: ses && ses[5] != null && ses[5] !== 0xFFFF ? ses[5] / 10 : null,
+    date: dt ? `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}` : null, heure: dt ? `${pad(dt.getHours())}:${pad(dt.getMinutes())}` : null };
+}
+
+/* ---------- données ---------- */
+const KEY = 'tir22';
+let D; try { D = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+D = D || { arme: { zero: 50 }, lots: [], xeroVus: [] };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} };
+const st = { lot: D.lots[0]?.id || null, cls: null, add: null };
+const lotOf = id => D.lots.find(l => l.id === id);
+const clsKey = p => fr(p, D.unite === 'gr' ? 1 : 2);
+const unit = () => D.unite === 'gr' ? 'gr' : 'g';
+/* ---------- volet 1 : lots et classes ---------- */
+function p1() {
+  const L = lotOf(st.lot);
+  const mun = D.lots.flatMap(l => l.classes.filter(c => c.v.length).map(c => ({ l, c }))).sort((a, b) => a.l.nom.localeCompare(b.l.nom) || a.c.p - b.c.p);
+  $('#p1').innerHTML = `
+  <div class="card"><h2>Munition</h2>
+    ${mun.length ? `<table>${mun.map(({ l, c }) => `<tr class="click${c.id === st.cls ? ' sel' : ''}" data-pick="${l.id}|${c.id}"><td><b>${esc(l.nom)}</b>${l.num ? ' <span class="mut">' + esc(l.num) + '</span>' : ''}</td><td class="amb">${clsKey(c.p)} ${unit()}</td><td>${fr(mean(c.v))} m/s</td></tr>`).join('')}</table>`
+      : '<p class="mut" style="margin:0">Aucune munition avec des vitesses. Crée un lot et ses classes ci-dessous.</p>'}
+  </div>
+  <details class="card" id="gerer"${mun.length && !st.gerer ? '' : ' open'}><summary class="mut" style="cursor:pointer">Gérer les lots, classes et vitesses</summary><div style="margin-top:10px">
+  <div><h2>Lots</h2>
+    ${D.lots.length ? `<table><tr><th>Lot</th><th>Classes</th><th>Tirs</th><th></th></tr>${D.lots.map(l => `<tr class="click${l.id === st.lot ? ' sel' : ''}" data-lot="${l.id}"><td>${esc(l.nom)}${l.num ? ' <span class="mut">n° ' + esc(l.num) + '</span>' : ''}</td><td>${l.classes.length}</td><td>${l.classes.reduce((s, c) => s + c.v.length, 0)}</td><td><button class="x" data-dl="${l.id}" aria-label="Supprimer le lot">×</button></td></tr>`).join('')}</table>` : '<p class="mut">Aucun lot. Ajoute ta boîte ci-dessous.</p>'}
+    <details style="margin-top:10px"${D.lots.length ? '' : ' open'}><summary class="cy" style="cursor:pointer">Nouveau lot</summary>
+      <div class="row" style="margin-top:8px">
+        <div style="grid-column:1/-1"><label for="nrep">Munition</label><select id="nrep">${REP22.map((r, i) => `<option value="${i}">${esc(r[0] + ' ' + r[1])}</option>`).join('')}</select></div>
+        <div><label for="nnum">N° de lot</label><input id="nnum" placeholder="ex. 2311"></div>
+        <div><label for="nbc">BC G1</label><input id="nbc" inputmode="decimal"></div>
+        <div><button class="btn b-amb" id="nadd" style="width:100%">Créer</button></div>
+      </div></details>
+  </div>
+  ${L ? `<div class="card"><h2>${esc(L.nom)} <span class="mut">BC ${fr(L.bc, 3)}</span></h2>
+    <table><tr><th>Poids (${unit()})</th><th>Cart.</th><th>Tirs</th><th>V moy</th><th>σ</th><th></th></tr>
+    ${L.classes.slice().sort((a, b) => a.p - b.p).map(c => `<tr class="click${c.id === st.cls ? ' sel' : ''}" data-cls="${c.id}"><td><b>${clsKey(c.p)}</b></td><td>${c.n || '—'}</td><td>${c.v.length}</td><td class="amb">${c.v.length ? fr(mean(c.v)) : '—'}</td><td>${fr(sdv(c.v), 2)}</td><td><button class="x" data-dc="${c.id}" aria-label="Supprimer la classe">×</button></td></tr>`).join('')}
+    ${L.classes.length > 1 ? (() => { const all = L.classes.flatMap(c => c.v); return all.length ? `<tr><td class="mut">Lot entier</td><td>${L.classes.reduce((s, c) => s + (+c.n || 0), 0) || '—'}</td><td>${all.length}</td><td>${fr(mean(all))}</td><td>${fr(sdv(all), 2)}</td><td></td></tr>` : ''; })() : ''}
+    </table>
+    <div class="row" style="margin-top:10px">
+      <div><label for="cp">Poids (${unit()})</label><input id="cp" inputmode="decimal" placeholder="${D.unite === 'gr' ? '51,2' : '3,32'}"></div>
+      <div><label for="cn">Nb cartouches</label><input id="cn" inputmode="numeric"></div>
+      <div><button class="btn" id="cadd" style="width:100%">+ Classe</button></div>
+    </div>
+    <p class="mut" style="margin:8px 0 0">Unité : <button class="btn" id="unit" style="min-height:30px;padding:0 10px">${unit() === 'g' ? 'grammes → passer en grains' : 'grains → passer en grammes'}</button></p>
+  </div>
+  ${(() => { const C = L.classes.find(c => c.id === st.cls); if (!C) return '<p class="mut">Touche une classe pour y ajouter des vitesses.</p>'; return `<div class="card"><h2>Vitesses · classe ${clsKey(C.p)} ${unit()}</h2>
+    <button class="btn b-cy" id="bx" style="width:100%">Télécharger du Xero (Bluetooth)</button><div id="log"></div><div id="xl"></div>
+    <label for="vt" style="margin-top:10px">Ou colle / tape les vitesses (m/s)</label><input id="vt" placeholder="331,2 333 330,8">
+    <button class="btn" id="vadd" style="margin-top:8px;width:100%">Ajouter</button>
+    ${C.v.length ? `<p class="mut" style="margin:10px 0 0">${C.v.map(x => fr(x)).join(' · ')} <button class="x" id="vclr" aria-label="Effacer les vitesses">×</button></p>` : ''}</div>`; })()}` : ''}</div></details>`;
+  bind1();
+}
+function bind1() {
+  $('#gerer').ontoggle = () => { st.gerer = $('#gerer').open; };
+  document.querySelectorAll('[data-pick]').forEach(e => e.onclick = () => { const [l, c] = e.dataset.pick.split('|'); st.lot = l; st.cls = c; p1(); p2(); if (innerWidth < 900) document.querySelector('.tabs button[data-p=p2]').click(); });
+  const L = lotOf(st.lot);
+  document.querySelectorAll('[data-lot]').forEach(e => e.onclick = ev => { if (ev.target.closest('.x')) return; st.lot = e.dataset.lot; st.cls = null; p1(); p2(); });
+  document.querySelectorAll('[data-dl]').forEach(e => e.onclick = () => { if (!confirm('Supprimer ce lot et toutes ses vitesses ?')) return; D.lots = D.lots.filter(l => l.id !== e.dataset.dl); if (st.lot === e.dataset.dl) st.lot = D.lots[0]?.id || null; save(); p1(); p2(); });
+  const nrep = $('#nrep'); if (nrep) { const f = () => { $('#nbc').value = fr(REP22[+nrep.value][3], 3); }; nrep.onchange = f; f();
+    $('#nadd').onclick = () => { const r = REP22[+nrep.value], id = 'L' + Date.now(); D.lots.push({ id, nom: r[0] + ' ' + r[1], num: $('#nnum').value.trim(), bc: num($('#nbc').value) || r[3], v0: r[2], grains: r[5] || 40, classes: [] }); st.lot = id; st.cls = null; save(); p1(); p2(); }; }
+  if (!L) return;
+  document.querySelectorAll('[data-cls]').forEach(e => e.onclick = ev => { if (ev.target.closest('.x')) return; st.cls = e.dataset.cls; p1(); p2(); });
+  document.querySelectorAll('[data-dc]').forEach(e => e.onclick = () => { if (!confirm('Supprimer cette classe ?')) return; L.classes = L.classes.filter(c => c.id !== e.dataset.dc); if (st.cls === e.dataset.dc) st.cls = null; save(); p1(); p2(); });
+  $('#cadd').onclick = () => { const p = num($('#cp').value); if (p == null) { $('#cp').focus(); return; } let C = L.classes.find(c => clsKey(c.p) === clsKey(p)); if (!C) { C = { id: 'C' + Date.now(), p, n: num($('#cn').value), v: [] }; L.classes.push(C); } else if (num($('#cn').value)) C.n = num($('#cn').value); st.cls = C.id; save(); p1(); p2(); };
+  $('#unit').onclick = () => { const to = unit() === 'g' ? 'gr' : 'g', k = to === 'gr' ? 15.4323584 : 1 / 15.4323584; D.lots.forEach(l => l.classes.forEach(c => c.p = Math.round(c.p * k * 1000) / 1000)); D.unite = to; save(); p1(); p2(); };
+  const C = L.classes.find(c => c.id === st.cls); if (!C) return;
+  $('#vadd').onclick = () => { const v = ($('#vt').value.match(/\d{2,4}(?:[.,]\d+)?/g) || []).map(num).filter(x => x > 150 && x < 700); if (!v.length) return; C.v.push(...v); save(); p1(); p2(); };
+  const clr = $('#vclr'); if (clr) clr.onclick = () => { if (!confirm('Effacer toutes les vitesses de cette classe ?')) return; C.v = []; save(); p1(); p2(); };
+  $('#bx').onclick = () => xero(C);
+}
+/* Xero : liste les séances, l'utilisateur choisit laquelle va dans la classe ouverte */
+let X = null;
+async function xero(C) {
+  const log = m => { const e = $('#log'); if (e) e.textContent = m; };
+  if (!navigator.bluetooth) { log('Bluetooth indisponible : ouvre la page dans Chrome (Android ou Windows).'); return; }
+  try {
+    log('Connexion au Xero…'); X = X || window.Xero.Client(() => {}); await X.open();
+    log('Lecture de la liste…'); const items = (await X.list(30)).slice(0, 12), ses = [];
+    for (const it of items) { log('Téléchargement ' + (ses.length + 1) + '/' + items.length + '…'); try { const f = parseFit((await X.pull(it)).buffer); if (f) ses.push({ ...f, xid: it.id }); } catch (e) {} }
+    log(ses.length ? 'Choisis la séance qui correspond à la classe ' + clsKey(C.p) + ' ' + unit() + ' :' : 'Aucune séance trouvée.');
+    $('#xl').innerHTML = ses.map((s, i) => `<button class="btn" data-s="${i}" style="width:100%;margin-top:6px;display:flex;justify-content:space-between;align-items:center"><span>${s.date ? new Date(s.date + 'T12:00').toLocaleDateString('fr-FR') : ''} ${esc(s.heure || '')}</span><span class="cy">${s.shots.length} coups · ${fr(mean(s.shots))} m/s${D.xeroVus.includes(s.xid) ? ' · déjà importée' : ''}</span></button>`).join('');
+    document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const s = ses[+b.dataset.s]; C.v.push(...s.shots); if (!D.xeroVus.includes(s.xid)) D.xeroVus.push(s.xid); save(); p1(); p2(); });
+  } catch (e) { log('Échec : ' + (e && e.message || e) + '. Rallume le Xero et réessaie.'); X = null; }
+}
+/* ---------- volet 2 : calculateur ---------- */
+const DIST0 = [50, 75, 100, 125, 150, 200, 250, 300, 400, 500];
+function p2() {
+  const L = lotOf(st.lot), C = L && L.classes.find(c => c.id === st.cls && c.v.length);
+  D.dists = D.dists || DIST0.slice(); D.u = D.u || 'mrad';
+  $('#p2').innerHTML = `<div class="card">
+    ${C ? `<h2>${esc(L.nom)} · <span class="amb">${clsKey(C.p)} ${unit()}</span></h2><p class="mut" style="margin:0 0 10px">V0 ${fr(mean(C.v))} m/s · σ ${fr(sdv(C.v), 2)} · ${C.v.length} tirs · BC ${fr(L.bc, 3)}</p>`
+      : '<h2>Calculateur</h2><p class="mut">Choisis une munition à gauche.</p>'}
+    <div class="row">
+      <div><label for="az">Zéro (m)</label><input id="az" inputmode="numeric" value="${D.arme.zero}"></div>
+      <div><label>Unité</label><div style="display:flex;gap:6px">
+        <button class="btn${D.u === 'mrad' ? ' b-amb' : ''}" data-u="mrad" style="flex:1">mrad</button>
+        <button class="btn${D.u === 'moa' ? ' b-amb' : ''}" data-u="moa" style="flex:1">¼ MOA</button></div></div>
+    </div>
+    <div class="calc"><div><table style="margin-top:12px"><tr><th>Distance (m)</th><th>${D.u === 'mrad' ? 'Hausse (mrad)' : 'Clics ¼ MOA'}</th></tr>
+    ${D.dists.map((d, i) => `<tr class="click${i === (st.di ?? 5) ? ' sel' : ''}" data-row="${i}"><td><input data-d="${i}" inputmode="numeric" value="${d}" style="max-width:110px;min-height:38px"></td><td class="big amb" id="h${i}" style="font-size:24px"></td></tr>`).join('')}
+    </table></div>
+    ${C ? `<div><h2 style="margin-top:14px">Réticule <span class="mut" id="rtl"></span></h2><div id="ret" style="max-width:420px;margin:auto"></div>
+    <p class="mut">Arbre de Noël MRAD, premier plan focal, dessin approché (pas la gravure exacte). Point orange : où mettre la cible sans toucher la tourelle.</p></div>` : ''}</div></div>`;
+  document.querySelectorAll('[data-row]').forEach(r => r.onclick = ev => { if (ev.target.tagName === 'INPUT') return; st.di = +r.dataset.row; document.querySelectorAll('[data-row]').forEach(x => x.classList.toggle('sel', x === r)); calc(L, C); });
+  $('#az').oninput = () => { D.arme.zero = Math.max(10, num($('#az').value) || 50); save(); calc(L, C); };
+  document.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { D.u = b.dataset.u; save(); p2(); });
+  document.querySelectorAll('[data-d]').forEach(e => e.oninput = () => { const v = num(e.value); if (v >= 10 && v <= 1000) { D.dists[+e.dataset.d] = v; save(); calc(L, C); } });
+  calc(L, C);
+}
+function calc(L, C) {
+  if (!C) return;
+  const sol = solve({ pas: 16, haut: 40, zero: D.arme.zero }, { bc: L.bc, modele: 'G1', grains: L.grains || 40, long: 15 }, mean(C.v), { T: 15, P: 1013, hum: 60 });
+  D.dists.forEach((d, i) => { const m = sol(d).hf / 10, e = $('#h' + i); if (!e) return;
+    e.textContent = D.u === 'mrad' ? (m > 0 ? '+' : '') + fr(m) : (m > 0 ? '+' : '') + Math.round(m * 3.43775 * 4); });
+  const i = st.di ?? 5, d = D.dists[i], m = sol(d).hf / 10;
+  $('#rtl').textContent = '· ' + d + ' m : tenue ' + (m >= 0 ? fr(m) + ' mrad haut' : fr(-m) + ' mrad bas');
+  $('#ret').innerHTML = reticle(m);
+}
+/* Réticule en arbre de Noël, 1 unité SVG = 0,1 mrad. Vue de -6 à +6 mrad latéral, +4 à -12 mrad vertical. */
+function reticle(hold) {
+  const u = 10, L = [], ln = (x1, y1, x2, y2, w = .6) => L.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${w}"/>`), tx = (x, y, t) => L.push(`<text x="${x}" y="${y}">${t}</text>`);
+  ln(-60, 0, 60, 0); ln(0, -40, 0, 120);
+  for (let k = -60; k <= 60; k += 2) if (k) ln(k, 0, k, k % 10 ? (k % 5 ? -1.5 : -2.5) : -4);
+  for (let k = -40; k <= 120; k += 2) if (k) ln(0, k, k % 10 ? (k % 5 ? 1.5 : 2.5) : 4, k);
+  for (let k = 10; k <= 60; k += 10) { tx(k, -6, k / u); tx(-k, -6, k / u); }
+  for (let k = 10; k <= 110; k += 10) { tx(-6, k + 1.5, k / u); }
+  for (let r = 2; r <= 11; r++) { const w = Math.min(r * .5 + 1, 6); for (let x = -w; x <= w + .01; x += .5) if (Math.abs(x) > .01) L.push(`<circle cx="${x * u}" cy="${r * u}" r="${Number.isInteger(x) ? .9 : .5}"/>`); }
+  const y = Math.max(-40, Math.min(120, hold * u));
+  return `<svg viewBox="-66 -46 132 172" role="img" aria-label="Réticule, tenue ${fr(hold)} mrad" style="width:100%;background:#E9ECEF;border-radius:50%;aspect-ratio:1">
+    <g stroke="#14181F" fill="#14181F" font-size="3.4" text-anchor="middle" font-family="system-ui">${L.join('')}</g>
+    <circle cx="0" cy="${y}" r="3" fill="none" stroke="#FF8A00" stroke-width="1.4"/><circle cx="0" cy="${y}" r="1" fill="#FF8A00"/></svg>`;
+}
+/* onglets téléphone */
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button,.pane').forEach(e => e.classList.remove('on')); b.classList.add('on'); $('#' + b.dataset.p).classList.add('on'); scrollTo(0, 0); });
+p1(); p2();
+</script>
+</body>
+</html>
