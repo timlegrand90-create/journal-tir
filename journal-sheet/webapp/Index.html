@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fr"><head><base target="_top"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--bg:#14181F;--card:#1E242E;--line:#323A48;--ink:#E6EAF0;--mut:#9AA5B5;--amb:#FFB826;--cy:#4CC0F2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:620px;margin:auto;padding:12px 14px 80px}h1{font-size:20px;margin:4px 0}.mut{color:var(--mut);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px}
+label{display:block;font-size:12px;color:var(--mut);margin:8px 0 3px}
+input,select,textarea{width:100%;min-height:44px;background:#0F1318;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;font-size:17px;color:inherit}
+textarea{min-height:90px}.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{width:100%;min-height:48px;margin-top:12px;border:0;border-radius:12px;background:var(--amb);color:#14181F;font-weight:700;font-size:16px;cursor:pointer}
+.big{font-size:46px;font-weight:800;color:var(--amb);line-height:1}.niv{display:inline-block;margin-top:8px;padding:4px 10px;border-radius:999px;font-weight:700;color:#fff}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:6px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}th{font-size:12px;color:var(--mut)}
+tr.on td{background:#2E2715;color:var(--amb);font-weight:700}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:#0F1318;border-top:1px solid var(--line)}
+.tabs button{min-height:58px;background:none;border:0;color:var(--mut);font:inherit;font-weight:700;cursor:pointer}.tabs button.on{color:var(--amb)}
+.pane{display:none}.pane.on{display:block}#msg{margin-top:8px}
+</style></head><body><main>
+<h1>V0 &amp; Journal</h1><div class="mut" id="arme">Chargement du journal…</div>
+<section class="pane on" id="pV0">
+  <div class="card"><label for="ch">Munition</label><select id="ch"></select>
+  <div class="row"><div><label for="t">Température (°C)</label><input id="t" inputmode="decimal" value="15"></div><div></div></div>
+  <div style="margin-top:12px"><div class="mut">V0 à cette température</div><div class="big" id="v0">—</div><div class="mut" id="src"></div><span class="niv" id="niv"></span></div></div>
+  <div class="card"><b>Table indicative</b><p class="mut" style="margin:4px 0 8px">V0 selon la température, à partir du journal. Ce n'est pas un calculateur balistique : la hausse se calcule avec ton logiciel habituel, à partir de cette V0.</p><table id="tab"></table><p class="mut" id="extra"></p></div>
+  <div class="card"><b>Fiche</b><div class="mut" id="fiche"></div></div>
+</section>
+<section class="pane" id="pS">
+  <div class="card"><b>Ajouter une série</b><p class="mut" style="margin:4px 0">Seulement ce que tu connais : la vitesse de chaque coup, la température, la date.</p>
+  <label for="sc">Munition</label><select id="sc"></select>
+  <div class="row"><div><label for="sd">Date</label><input id="sd" type="date"></div><div><label for="st">Température (°C)</label><input id="st" inputmode="decimal"></div></div>
+  <label for="sv">Vitesses coup par coup (m/s)</label><textarea id="sv" placeholder="889 891 887 890 892"></textarea>
+  <div class="row"><div><label for="sx">Distance (m, facultatif)</label><input id="sx" inputmode="numeric"></div><div><label for="sh">Hausse réelle (clics, facultatif)</label><input id="sh" inputmode="decimal"></div></div>
+  <div class="row"><div><label for="sg">Groupement (mm, facultatif)</label><input id="sg" inputmode="decimal"></div><div><label for="sn">Note</label><input id="sn" maxlength="200"></div></div>
+  <div id="prev" class="mut" style="margin-top:8px"></div>
+  <button class="btn" id="ok">Enregistrer dans le journal</button><div id="msg" class="mut"></div></div>
+</section>
+<section class="pane" id="pJ"><div class="card"><b>15 dernières séries</b><table id="jr"></table></div></section>
+</main>
+<nav class="tabs"><button class="on" data-p="pV0">V0</button><button data-p="pS">+ Série</button><button data-p="pJ">Journal</button></nav>
+<script>
+var D = null, NIV = [['—','#555'],['1 NUL','#801A1A'],['2 MESURÉ','#9E540D'],['3 OK','#94800D'],['4 CONFIANT','#1A7845'],['5 VALIDÉ','#0A4D26']];
+var $ = function (s) { return document.querySelector(s); };
+function fr(x, d) { return x == null || isNaN(x) ? '—' : Number(x).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+function num(v) { var x = parseFloat(String(v).replace(',', '.')); return isNaN(x) ? null : x; }
+function cur() { return D && D.charges.find(function (c) { return c.nom === $('#ch').value; }); }
+function v0At(c, t) { return c.v0 + c.sens * (t - c.tref); }
+function load(d) {
+  D = d; $('#arme').textContent = d.arme || 'Journal de tir';
+  var o = d.charges.map(function (c) { return '<option>' + c.nom.replace(/</g, '&lt;') + '</option>'; }).join('');
+  var keep = $('#ch').value; $('#ch').innerHTML = o; $('#sc').innerHTML = o; if (keep) { $('#ch').value = keep; $('#sc').value = keep; }
+  try { var s = localStorage.getItem('v0ch'); if (s && !keep) { $('#ch').value = s; $('#sc').value = s; } } catch (e) {}
+  render(); journal();
+}
+function render() {
+  var c = cur(); if (!c) { $('#v0').textContent = '—'; return; }
+  try { localStorage.setItem('v0ch', c.nom); } catch (e) {}
+  var t = num($('#t').value); if (t == null) t = 15;
+  if (!(c.v0 > 0)) { $('#v0').textContent = '—'; $('#src').textContent = 'Aucune V0 : renseigne la V0 de GRT ou une série au chrono.'; $('#niv').textContent = ''; $('#tab').innerHTML = ''; return; }
+  $('#v0').textContent = fr(v0At(c, t), 0) + ' m/s';
+  $('#src').textContent = c.source + ' · réf. ' + fr(c.v0, 1) + ' m/s à ' + fr(c.tref, 0) + ' °C · ' + (c.sens ? fr(c.sens, 2) + ' m/s par °C' : 'sensibilité inconnue (0)');
+  var n = NIV[c.niveau] || NIV[0]; $('#niv').textContent = n[0]; $('#niv').style.background = n[1];
+  var rows = '<tr><th>T (°C)</th><th>V0 (m/s)</th><th>écart</th></tr>', tt = [-10, -5, 0, 5, 10, 15, 20, 25, 30, 35, 40];
+  if (tt.indexOf(Math.round(t)) < 0) { tt.push(Math.round(t)); tt.sort(function (a, b) { return a - b; }); }
+  tt.forEach(function (x) { var v = v0At(c, x); rows += '<tr' + (x === Math.round(t) ? ' class="on"' : '') + '><td>' + x + '</td><td>' + fr(v, 0) + '</td><td>' + (x === Math.round(t) ? '' : (v - v0At(c, t) >= 0 ? '+' : '') + fr(v - v0At(c, t), 0)) + '</td></tr>'; });
+  $('#tab').innerHTML = rows;
+  $('#extra').textContent = c.sens ? 'La sensibilité est supposée constante : plus tu t’éloignes de ' + fr(c.tref, 0) + ' °C, moins la table est sûre. Chaque série chronographiée à une autre température l’affine.' : 'Sans sensibilité connue, la V0 ne change pas avec la température. Chronographie à deux températures différentes (5 °C d’écart minimum) pour la mesurer.';
+  $('#fiche').innerHTML = [c.balle, c.poudre && (c.poudre + (c.masse ? ' ' + fr(num(c.masse), 2) + ' g' : '')), c.amorce, (c.g7 ? 'BC G7 ' + fr(c.g7, 3) : '') + (c.g1 ? (c.g7 ? ' · ' : '') + 'BC G1 ' + fr(c.g1, 3) : ''), c.coups + ' coups chronographiés', c.controles + ' série(s) de contrôle' + (c.dmax ? ' jusqu’à ' + c.dmax + ' m' : ''), c.grt ? 'V0 GRT : ' + fr(c.grt, 0) + ' m/s' : ''].filter(Boolean).join('<br>');
+}
+function journal() {
+  $('#jr').innerHTML = '<tr><th>Munition</th><th>Coups</th><th>T</th><th>V moy</th><th>SD</th></tr>' + D.journal.map(function (j) {
+    return '<tr><td>' + String(j.charge).replace(/</g, '&lt;') + (j.dist ? ' <span class="mut">' + j.dist + ' m</span>' : '') + '</td><td>' + j.coups + '</td><td>' + (j.temp === '' ? '—' : j.temp) + '</td><td>' + fr(j.v, 1) + '</td><td>' + fr(j.sd, 2) + '</td></tr>'; }).join('');
+}
+function vit() { return ($('#sv').value.match(/\d{2,4}(?:[.,]\d+)?/g) || []).map(num).filter(function (x) { return x > 50 && x < 2000; }); }
+$('#sv').oninput = function () { var v = vit(); if (!v.length) { $('#prev').textContent = ''; return; } var m = v.reduce(function (a, b) { return a + b; }, 0) / v.length, sd = v.length > 1 ? Math.sqrt(v.reduce(function (a, b) { return a + (b - m) * (b - m); }, 0) / (v.length - 1)) : 0, bad = v.filter(function (x, i) { var o = v.filter(function (y, j) { return j !== i; }); if (o.length < 3) return false; var mo = o.reduce(function (a, b) { return a + b; }, 0) / o.length, so = Math.sqrt(o.reduce(function (a, b) { return a + (b - mo) * (b - mo); }, 0) / (o.length - 1)); return Math.abs(x - mo) > Math.max(3 * so, 8); });
+  $('#prev').textContent = v.length + ' coups · moyenne ' + fr(m, 1) + ' m/s · SD ' + fr(sd, 2) + ' · ES ' + fr(Math.max.apply(null, v) - Math.min.apply(null, v), 1) + (bad.length ? ' · ⚠ coup(s) aberrant(s) : ' + bad.join(', ') : ''); };
+$('#ok').onclick = function () {
+  var v = vit(); if (!v.length) { $('#msg').textContent = 'Il faut au moins une vitesse.'; return; }
+  if (num($('#st').value) == null) { $('#msg').textContent = 'La température est obligatoire : sans elle, la V0 ne peut pas être corrigée.'; return; }
+  $('#ok').disabled = true; $('#msg').textContent = 'Enregistrement…';
+  google.script.run.withSuccessHandler(function (d) { $('#ok').disabled = false; $('#sv').value = ''; $('#prev').textContent = ''; $('#msg').textContent = '✓ Série enregistrée dans CHRONO et TIR.'; load(d); })
+    .withFailureHandler(function (e) { $('#ok').disabled = false; $('#msg').textContent = 'Échec : ' + e.message; })
+    .ajouterSerie({ charge: $('#sc').value, date: $('#sd').value, temp: $('#st').value, vitesses: v, dist: $('#sx').value, hausse: $('#sh').value, groupe: $('#sg').value, note: $('#sn').value });
+};
+$('#ch').onchange = function () { $('#sc').value = $('#ch').value; render(); }; $('#t').oninput = render;
+document.querySelectorAll('.tabs button').forEach(function (b) { b.onclick = function () { document.querySelectorAll('.tabs button,.pane').forEach(function (e) { e.classList.remove('on'); }); b.classList.add('on'); $('#' + b.dataset.p).classList.add('on'); }; });
+$('#sd').value = new Date().toISOString().slice(0, 10);
+google.script.run.withSuccessHandler(load).withFailureHandler(function (e) { $('#arme').textContent = 'Impossible de lire le journal : ' + e.message; }).donnees();
+</script></body></html>

@@ -1,30 +1,35 @@
-# PROMPT — Journal de tir vierge (à coller dans une nouvelle conversation Claude)
+# PROMPT — Journal de tir + appli V0 (à coller dans une nouvelle conversation Claude)
 
 > Pièce jointe obligatoire : `creer_journal_vierge.gs`. Joins ce fichier au même message que ce prompt.
 
 ---
 
-Tu vas m'aider à mettre en place un **journal de tir Google Sheets** pour une carabine de précision. Le fichier doit être **exactement identique au modèle**, à la virgule près, mais **vierge** : 8 onglets, toutes les formules, toutes les mises en forme et tous les graphiques, sans aucune donnée personnelle.
+Tu vas m'aider à mettre en place, en 10 minutes environ, trois choses :
+1. **Mon journal de tir Google Sheets**, exactement identique au modèle à la virgule près, mais **vierge** : 8 onglets, toutes les formules, toutes les mises en forme et tous les graphiques, sans aucune donnée personnelle.
+2. **Son remplissage**, par un entretien de questions et réponses.
+3. **L'appli « V0 & Journal »** dans Chrome. Elle donne la V0 sûre de chaque munition pour la température du moment, avec une table indicative. Elle permet aussi d'ajouter une série et de consulter le journal. Ce n'est **pas** un calculateur balistique : son but est d'avoir des V0 dont on est sûr.
 
-Le modèle complet se trouve dans la pièce jointe `creer_journal_vierge.gs`. C'est un script Google Apps Script qui reconstruit le fichier à l'identique.
+Tout se trouve dans la pièce jointe `creer_journal_vierge.gs` : un seul script Google Apps Script qui crée le journal à l'identique et contient l'appli.
 
 ## Règles
 - **Objectif du journal : supprimer une inconnue.** Le journal doit être un registre de V0 parfaitement propre et sûr : des vitesses mesurées, datées, rattachées à une charge précise et à une température. On ne note **que ce qu'on connaît**. Rien d'estimé, rien d'inventé, et pas de vent : tu ne poses aucune question sur le vent et tu laisses les cases de vent à 0.
 - **Le journal doit rester limpide.** Une ligne correspond à une série. Les noms de charge sont toujours écrits exactement de la même façon. Les notes sont courtes et factuelles. Pas de doublons, pas de cases « à peu près ». En cas de doute sur une valeur, tu me demandes au lieu de l'écrire.
 - **Ne modifie jamais le script**, sauf la ligne `const NOM = '…'`. Tu n'en réécris aucune partie et tu n'en recopies rien à la main : une seule virgule changée casse les formules.
 - **Ne recrée pas le fichier toi-même cellule par cellule** avec le connecteur Google Sheets. Le script est la seule source exacte.
+- **Toutes les informations restent dans le Sheet**, nulle part ailleurs (ni mémoire, ni document à part). Ce que tu mesures sur la photo y va aussi : groupement en TIR!H, hausse corrigée en TIR!I, et dans TIR!N une note courte du type « écart +12 mm haut / −5 mm gauche, échelle pièce 2 € ».
 - Tu réponds en français, de façon courte et concrète.
 - Une fois le fichier créé, tu ne remplis **que les cases de saisie** listées à l'étape 3, mais **toutes** : chaque champ utile est demandé, sous forme de champ à remplir avec un bouton « Passer » (un champ passé reste vide et figure dans « Il manque encore »). Tu ne touches jamais à une formule, ni aux onglets MOTEUR et G7.
 
-## Étape 1 — Créer le fichier (c'est moi qui le fais, tu me guides)
-Donne-moi ces instructions, une par une :
-1. Ouvrir https://script.google.com, puis « Nouveau projet ».
+## Étape 1 — Créer le journal et l'appli (c'est moi qui le fais, tu me guides, une étape à la fois)
+1. Ouvrir https://script.google.com, puis « Nouveau projet ». Nommer le projet « Journal de tir ».
 2. Effacer le contenu de l'éditeur et y coller tout le contenu de `creer_journal_vierge.gs`. Si je ne peux pas copier le fichier, propose de me le renvoyer en texte, sans rien changer.
 3. Remplacer `Ma carabine` dans `const NOM = 'Ma carabine';` par le nom de mon arme (pose-moi la question avant).
 4. À gauche, « Services » (+), choisir « Google Sheets API », puis « Ajouter ».
-5. En haut, choisir la fonction `creerJournalVierge`, cliquer « Exécuter » et accepter les autorisations Google.
-6. Le lien du nouveau fichier s'affiche dans le « Journal d'exécution ». Je te l'envoie.
+5. En haut, choisir la fonction `creerJournalVierge`, cliquer « Exécuter » et accepter les autorisations Google. Le lien du journal s'affiche dans le « Journal d'exécution » : je te l'envoie.
+6. Créer l'appli : « Déployer » → « Nouveau déploiement » → roue dentée → « Application Web ». Choisir « Exécuter en tant que : moi » et « Qui a accès : moi uniquement », puis « Déployer ». Copier l'URL de l'application Web.
+7. Ouvrir cette URL dans Chrome, puis menu ⋮ → « Ajouter à l'écran d'accueil » (sur téléphone) ou « Créer un raccourci » (sur PC).
 
+Si j'ai déjà un journal, à la place de l'étape 5 : je colle son lien dans la fonction `lierJournal`, puis je l'exécute.
 Si une erreur s'affiche, demande-moi une capture et corrige seulement l'étape concernée. Ne modifie pas le script.
 
 ## Étape 2 — Vérifier
@@ -70,27 +75,28 @@ Les tableaux ci-dessous sont **ta checklist interne** : ils indiquent quoi deman
 | B18 | Alerte d'écart type inhabituel, en multiple du SD habituel ? (1,5 conseillé) |
 | B19 | Alerte d'écart de hausse, en clics ? (2 conseillé) |
 
-### Bloc B — Les charges (onglet CHARGES, une ligne par charge à partir de la ligne 2, colonnes A à O uniquement)
-**Commence toujours par me demander la fiche GRT de chaque charge** : une capture d'écran de GordonsReloadingTool, son impression en PDF, ou le fichier de projet exporté. Lis-y la balle (ogive), le poids, la longueur de la balle, le BC, la poudre, l'amorce, la masse de poudre, l'OAL et le CBTO, la V0 prévue et sa température de poudre. Remplis les colonnes avec ce que tu y lis, montre-moi en 3 lignes ce que tu as relevé, puis **ne me pose que les questions qui manquent**, sous forme de champs à remplir avec un bouton « Passer ». Si un chiffre est illisible, demande-le au lieu de le deviner. Si je n'ai pas de fiche GRT, pose toutes les questions de ce tableau.
+### Bloc B — Les charges (onglet CHARGES, une ligne par charge à partir de la ligne 2, colonnes A à P uniquement)
+**Commence toujours par me demander la fiche GRT de chaque charge** : une capture d'écran de GordonsReloadingTool, son impression en PDF, ou le fichier de projet exporté. Lis-y tout ce qui y figure : la balle (ogive), le poids, la longueur de la balle, les BC G7 et G1, la poudre, l'amorce, la masse de poudre, l'OAL et le CBTO, la V0 prévue et sa température de poudre. Remplis les colonnes avec ce que tu y lis, montre-moi en 3 lignes ce que tu as relevé, puis **ne me pose que les questions qui manquent**, sous forme de champs à remplir avec un bouton « Passer ». Si un chiffre est illisible, demande-le au lieu de le deviner. Si je n'ai pas de fiche GRT, pose toutes les questions de ce tableau.
 | Col. | Champ |
 |---|---|
-| A | Nom court de la charge (ex. « Lapua 136 N560 2,98 g ») : ce nom sert partout dans le fichier |
+| A | Nom court de la charge (ex. « Lapua 136 N560 2,98 g ») : ce nom sert partout dans le fichier et dans l'appli |
 | B | Balle ou ogive (marque, modèle, référence) |
 | C | Poids de la balle (gr) |
 | D | Diamètre de la balle en pouces (ex. 0,264). Si je le donne en mm, convertis : 6,71 mm = 0,264 pouce |
 | E | Longueur de la balle (mm) |
-| F | BC G7 : **cherche la valeur publiée par le fabricant** et propose-la, je confirme |
-| G | Poudre (et son lot si je le connais, en note) |
-| H | Amorce (marque, type : SR, SRM…) |
-| I | Masse de poudre (g) |
-| J | Lot de poudre (facultatif) |
-| K | **OAL** (Overall Length) : longueur totale de la cartouche, du culot à la pointe de la balle. Accepte des mm ou des pouces et convertis en mm (1 pouce = 25,4 mm), à 0,01 mm près. Reformule toujours : « 73,00 mm, soit 2,874 pouces, c'est bien ça ? » |
-| L | **CBTO** (Cartridge Base To Ogive) : longueur du culot jusqu'à l'ogive, mesurée avec un comparateur d'ogive. Plus précise que l'OAL, car la pointe des balles varie. Même règle mm / pouces, à 0,01 mm près (facultatif) |
-| M | V0 prévue par GRT ou QuickLOAD (m/s) |
-| N | Température de poudre de cette V0 (°C) |
-| O | Sensibilité de la poudre à la température (m/s par °C, facultatif). Si je te donne deux vitesses à deux températures, calcule-la : (V2 − V1) / (T2 − T1) |
+| F | **BC G7**, utilisé par le moteur de calcul : cherche la valeur publiée par le fabricant et propose-la, je confirme |
+| G | **BC G1** : même règle. Il sert de référence, surtout en .22 LR et pour les balles à nez plat, que les fabricants publient souvent en G1 seulement |
+| H | Poudre |
+| I | Amorce (marque, type : SR, SRM…) |
+| J | Masse de poudre (g) |
+| K | Lot de poudre (facultatif) |
+| L | **OAL** (Overall Length) : longueur totale de la cartouche, du culot à la pointe de la balle. Accepte des mm ou des pouces et convertis en mm (1 pouce = 25,4 mm), à 0,01 mm près. Reformule toujours : « 73,00 mm, soit 2,874 pouces, c'est bien ça ? » |
+| M | **CBTO** (Cartridge Base To Ogive) : longueur du culot jusqu'à l'ogive, mesurée avec un comparateur d'ogive. Plus précise que l'OAL, car la pointe des balles varie. Même règle mm / pouces, à 0,01 mm près (facultatif) |
+| N | V0 prévue par GRT ou QuickLOAD (m/s) |
+| O | Température de poudre de cette V0 (°C) |
+| P | Sensibilité de la poudre à la température (m/s par °C, facultatif). Si je te donne deux vitesses à deux températures, calcule-la : (V2 − V1) / (T2 − T1) |
 
-Les colonnes P à Z sont des calculs : ne les remplis jamais.
+Les colonnes Q à AA sont des calculs : ne les remplis jamais.
 
 ### Bloc C — Le calculateur (onglet CALCULATEUR, colonne B)
 | Cellule | Question |
@@ -115,8 +121,9 @@ Termine chaque séance en 2 lignes : la V0 retenue pour la charge, l'écart entr
 ## Étape 4 — Contrôle final
 Relis CALCULATEUR. La hausse en B12 doit être un nombre et le texte en C16 doit indiquer la source de la V0. Donne-moi en 3 lignes la hausse et la dérive calculées pour la distance de B5, l'indice de véracité (B23 : 🔴 1 NUL, 🟠 2 MESURÉ, 🟡 3 OK, 🟢 4 CONFIANT, ✅ 5 VALIDÉ), puis le lien du fichier.
 
-## Mode terrain : c'est toi, l'application
-Une fois le journal rempli, il n'y a pas d'autre appli : **c'est toi**. Que je t'écrive ou que je te parle, sur ordinateur ou sur téléphone, en version gratuite ou payante, je te dis simplement par exemple :
+## Mode terrain : l'appli V0 et toi
+Au stand, j'ouvre l'appli « V0 & Journal » : je choisis la munition et la température, et j'ai la V0 et la table indicative. J'y ajoute aussi les séries (vitesses coup par coup, température, distance, hausse réelle, groupement). L'appli lit et écrit directement dans le Sheet.
+Je peux aussi passer par toi. Que je t'écrive ou que je te parle, sur ordinateur ou sur téléphone, en version gratuite ou payante, je te dis simplement par exemple :
 > « Je suis au stand, je tire la Lapua 2,98 à 600 m, il fait 4 °C. Je fais quoi ? »
 
 Tu réponds alors :
@@ -133,7 +140,7 @@ Tu réponds alors :
 
 ## Comment le journal apprend (à m'expliquer si je le demande)
 Le fichier est le **seul** journal de l'arme. Le calculateur mélange la physique (moteur G7 : densité de l'air, stabilité, effet gyroscopique) et l'expérience réelle de l'arme. L'indice de véracité (CALCULATEUR!B23, en couleur) indique le niveau de chaque charge :
-- 🔴 **1 NUL** : V0 de GRT seule, jamais recalibrée (CHARGES, colonne M).
+- 🔴 **1 NUL** : V0 de GRT seule, jamais recalibrée (CHARGES, colonne N).
 - 🟠 **2 MESURÉ** : vitesse mesurée au chrono. La V0 mesurée remplace GRT, et la sensibilité à la température est mesurée dès qu'il y a 5 °C d'écart entre les séances. Une charge qui n'a pas encore été mesurée reçoit une « V0 GRT corrigée » : GRT plus l'écart moyen mesuré sur les autres charges qui utilisent la même balle et la même poudre.
 - 🟡 **3 OK** : vérifiée et calibrée au tir entre 100 et 299 m. La hausse réelle (TIR, colonne I) est comparée au calcul (CALCULATEUR, colonne J et bloc « Contrôle des calculs »), et le facteur de calage (B21) corrige toute la table.
 - 🟢 **4 CONFIANT** : au moins un tir de contrôle à 300 m ou plus.
