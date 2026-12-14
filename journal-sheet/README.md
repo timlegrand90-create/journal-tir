@@ -1,0 +1,16 @@
+# Journal de tir — Google Sheets + appli « V0 & Journal »
+
+Kit à partager : un journal de tir Google Sheets vierge, un entretien guidé par Claude pour le remplir, et une appli Chrome qui donne une V0 sûre selon la température.
+
+## Contenu
+- `PROMPT.md` : le prompt à coller dans une nouvelle conversation Claude.
+- `creer_journal_vierge.gs` : le script unique, à joindre au prompt. Il crée le journal (8 onglets, formules, mises en forme, graphiques) et contient l'appli V0 & Journal (application Web Apps Script).
+- `webapp/` : le code source de l'appli (`Code.gs`, `Index.html`), déjà intégré au script.
+
+## Utilisation
+Colle `PROMPT.md` dans Claude et joins `creer_journal_vierge.gs`. Claude te guide pas à pas.
+
+## État (14/12/2026)
+- Script vérifié en simulation (847 requêtes, aucune erreur), pas encore lancé dans un vrai compte Google.
+- Appli testée sur une maquette (V0 selon la température, ajout d'une série, coups aberrants signalés).
+- Reste à faire : premier lancement réel, puis lien « Faire une copie » d'un modèle public.
