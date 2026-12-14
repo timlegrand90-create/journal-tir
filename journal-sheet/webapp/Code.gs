@@ -20,7 +20,7 @@ function donnees() {
     return { nom, balle: r[iB], poudre: r[iP], amorce: iA >= 0 ? r[iA] : '', masse: r[iM], v0: num_(r[iV]), tref: num_(r[iT]), sens: num_(r[iS]) || 0,
       source: r[iSrc], coups: num_(r[iCh]) || 0, grt: num_(r[iG]), niveau: niv, controles: ctl.length, dmax };
   });
-  const journal = T.slice(-15).reverse().map(t => ({ charge: t[0], coups: t[1], dist: t[2], temp: t[3], v: num_(t[4]), sd: num_(t[5]), es: num_(t[6]), groupe: num_(t[7]), hausse: t[8], note: t[13] }));
+  const journal = T.slice(-15).reverse().map(t => ({ charge: t[0], coups: t[1], dist: t[2], temp: t[3], v: num_(t[15]) != null ? num_(t[15]) : num_(t[4]), sd: num_(t[5]), es: num_(t[6]), groupe: num_(t[7]), hausse: t[8], note: t[13] }));
   const arme = ss.getSheetByName('ARME').getRange('B2:B3').getValues().map(r => r[0]).filter(String).join(' · ');
   return { arme, charges, journal };
 }

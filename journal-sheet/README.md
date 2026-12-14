@@ -11,6 +11,6 @@ Kit à partager : un journal de tir Google Sheets vierge, un entretien guidé pa
 Colle `PROMPT.md` dans Claude et joins `creer_journal_vierge.gs`. Claude te guide pas à pas.
 
 ## État (14/12/2026)
-- Script vérifié en simulation (847 requêtes, aucune erreur), pas encore lancé dans un vrai compte Google.
+- Script vérifié : 852 requêtes conformes au schéma officiel de l’API Google Sheets v4, toutes dans les limites des onglets, aucune donnée personnelle. Pas encore lancé dans un vrai compte Google.
 - Appli testée sur une maquette (V0 selon la température, ajout d'une série, coups aberrants signalés).
 - Reste à faire : premier lancement réel, puis lien « Faire une copie » d'un modèle public.
