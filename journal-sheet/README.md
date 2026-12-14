@@ -8,7 +8,7 @@ Kit à partager : un journal de tir Google Sheets vierge, un entretien guidé pa
 - `webapp/` : le code source de l'appli (`Code.gs`, `Index.html`), déjà intégré au script.
 
 ## Utilisation
-Colle `PROMPT.md` dans Claude et joins `creer_journal_vierge.gs`. Claude te guide pas à pas.
+Colle le contenu de `PROMPT.md` dans une conversation Claude, rien d’autre. Claude prend la main et te guide pas à pas (le script est récupéré via son lien GitHub).
 
 ## État (14/12/2026)
 - Script vérifié : 852 requêtes conformes au schéma officiel de l’API Google Sheets v4, toutes dans les limites des onglets, aucune donnée personnelle. Pas encore lancé dans un vrai compte Google.

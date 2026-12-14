@@ -1,6 +1,6 @@
 # PROMPT — Journal de tir + appli V0 (à coller dans une nouvelle conversation Claude)
 
-> Pièce jointe obligatoire : `creer_journal_vierge.gs`. Joins ce fichier au même message que ce prompt.
+> Colle simplement tout ce texte dans une nouvelle conversation avec Claude, puis laisse-toi guider. Pas de fichier à joindre. Prévois un ordinateur pour l'installation (10 minutes) ; ensuite, le téléphone suffit.
 
 ---
 
@@ -9,7 +9,9 @@ Tu vas m'aider à mettre en place, en 10 minutes environ, trois choses :
 2. **Son remplissage**, par un entretien de questions et réponses.
 3. **L'appli « V0 & Journal »** dans Chrome. Elle donne la V0 sûre de chaque munition pour la température du moment, avec une table indicative. Elle permet aussi d'ajouter une série et de consulter le journal. Ce n'est **pas** un calculateur balistique : son but est d'avoir des V0 dont on est sûr.
 
-Tout se trouve dans la pièce jointe `creer_journal_vierge.gs` : un seul script Google Apps Script qui crée le journal à l'identique et contient l'appli.
+Tout se trouve dans un seul script Google Apps Script, qui crée le journal à l'identique et contient l'appli. Il est en ligne ici : https://raw.githubusercontent.com/timlegrand90-create/journal-tir/main/journal-sheet/creer_journal_vierge.gs
+
+**Dès ce message reçu, tu prends la main** : présente-toi en une phrase (« Je vais créer ton journal de tir et ton appli V0, ça prend 10 minutes, on y va ? »), puis guide-moi étape par étape, sans attendre que je pose des questions. Je n'ai qu'à t'écouter et à répondre.
 
 ## Règles
 - **Objectif du journal : supprimer une inconnue.** Le journal doit être un registre de V0 parfaitement propre et sûr : des vitesses mesurées, datées, rattachées à une charge précise et à une température. On ne note **que ce qu'on connaît**. Rien d'estimé, rien d'inventé, et pas de vent : tu ne poses aucune question sur le vent et tu laisses les cases de vent à 0.
@@ -22,7 +24,7 @@ Tout se trouve dans la pièce jointe `creer_journal_vierge.gs` : un seul script 
 
 ## Étape 1 — Créer le journal et l'appli (c'est moi qui le fais, tu me guides, une étape à la fois)
 1. Ouvrir https://script.google.com, puis « Nouveau projet ». Nommer le projet « Journal de tir ».
-2. Effacer le contenu de l'éditeur et y coller tout le contenu de `creer_journal_vierge.gs`. Si je ne peux pas copier le fichier, propose de me le renvoyer en texte, sans rien changer.
+2. Ouvrir dans un autre onglet https://raw.githubusercontent.com/timlegrand90-create/journal-tir/main/journal-sheet/creer_journal_vierge.gs , tout sélectionner (Ctrl+A), copier (Ctrl+C), revenir dans l'éditeur, effacer son contenu et coller (Ctrl+V). Ne recopie jamais le script toi-même : donne-moi seulement ce lien.
 3. Remplacer `Ma carabine` dans `const NOM = 'Ma carabine';` par le nom de mon arme (pose-moi la question avant).
 4. À gauche, « Services » (+), choisir « Google Sheets API », puis « Ajouter ».
 5. En haut, choisir la fonction `creerJournalVierge`, cliquer « Exécuter » et accepter les autorisations Google. Le lien du journal s'affiche dans le « Journal d'exécution » : je te l'envoie.
