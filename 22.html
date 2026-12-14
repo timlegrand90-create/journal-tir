@@ -141,6 +141,22 @@ function parseFit(buf) {
 const KEY = 'tir22';
 let D; try { D = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 D = D || { arme: { zero: 50 }, lots: [], xeroVus: [] };
+/* Fiche CZ 457 24" et ses munitions (préremplie une seule fois ; V0 à remplacer par tes mesures au Xero) */
+const CZ457 = [
+  ['SK Rifle Match', .172, 327, 40, 'Fabricant (boîte)', 0, 'BC du répertoire'],
+  ['RWS Rifle Match S', .109, 351, 40, 'Vidéo CZ 457 24" (30 coups)', 2.17, 'BC calculé à partir des vitesses fabricant'],
+  ['Norma TAC-22', .132, 338, 40, 'Vidéo CZ 457 24" (30 coups)', 2.86, 'BC publié par Norma'],
+  ['GECO Semi-Auto', .13, 355, 40, 'Vidéo CZ 457 24" (30 coups)', 2.3, 'BC estimé, à recaler au tir'],
+  ['Aguila Standard Velocity', .13, 344, 40, 'Fabricant (1130 fps)', 0, 'BC estimé, à recaler au tir'],
+  ['Solognac Training', .13, 325, 40, 'Fabricant (boîte)', 0, 'BC estimé, à recaler au tir'],
+  ['Eley High Velocity Hollow', .11, 381, 38, 'Fabricant (1250 fps)', 0, 'BC estimé (pointe creuse), à recaler au tir']];
+if (!D.seedCZ457) {
+  CZ457.forEach(([nom, bc, v0, gr, src, sd, bcn], i) => { if (!D.lots.some(l => l.nom === nom)) D.lots.push({ id: 'CZ' + i, nom, num: '', bc, v0, grains: gr, src, sd, bcn, classes: [] }); });
+  D.arme = Object.assign({}, D.arme, { nom: 'CZ 457 · canon 24" · pas 1:16" · Discovery ED-PRS Gen2 5-25x56', zero: 100 });
+  D.seedCZ457 = 1; try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {}
+}
+/* une munition sans vitesse mesurée utilise la V0 de sa fiche (fabricant ou vidéo) */
+const virt = l => ({ id: 'L:' + l.id, p: null, v: [l.v0], virt: true, sd: l.sd, src: l.src });
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} };
 const st = { lot: D.lots[0]?.id || null, cls: null, add: null };
 const lotOf = id => D.lots.find(l => l.id === id);
@@ -149,10 +165,10 @@ const unit = () => D.unite === 'gr' ? 'gr' : 'g';
 /* ---------- volet 1 : lots et classes ---------- */
 function p1() {
   const L = lotOf(st.lot);
-  const mun = D.lots.flatMap(l => l.classes.filter(c => c.v.length).map(c => ({ l, c }))).sort((a, b) => a.l.nom.localeCompare(b.l.nom) || a.c.p - b.c.p);
+  const mun = D.lots.flatMap(l => { const m = l.classes.filter(c => c.v.length).map(c => ({ l, c })); return m.length || !(l.v0 > 0) ? m : [{ l, c: virt(l) }]; }).sort((a, b) => a.l.nom.localeCompare(b.l.nom) || (a.c.p || 0) - (b.c.p || 0));
   $('#p1').innerHTML = `
   <div class="card"><h2>Munition</h2>
-    ${mun.length ? `<table>${mun.map(({ l, c }) => `<tr class="click${c.id === st.cls ? ' sel' : ''}" data-pick="${l.id}|${c.id}"><td><b>${esc(l.nom)}</b>${l.num ? ' <span class="mut">' + esc(l.num) + '</span>' : ''}</td><td class="amb">${clsKey(c.p)} ${unit()}</td><td>${fr(mean(c.v))} m/s</td></tr>`).join('')}</table>`
+    ${mun.length ? `<table>${mun.map(({ l, c }) => `<tr class="click${c.id === st.cls ? ' sel' : ''}" data-pick="${l.id}|${c.id}"><td><b>${esc(l.nom)}</b>${l.num ? ' <span class="mut">' + esc(l.num) + '</span>' : ''}</td><td class="${c.virt ? 'red' : 'amb'}">${c.virt ? '🔴 non mesurée' : clsKey(c.p) + ' ' + unit()}</td><td>${fr(mean(c.v))} m/s</td></tr>`).join('')}</table>`
       : '<p class="mut" style="margin:0">Aucune munition avec des vitesses. Crée un lot et ses classes ci-dessous.</p>'}
   </div>
   <details class="card" id="gerer"${mun.length && !st.gerer ? '' : ' open'}><summary class="mut" style="cursor:pointer">Gérer les lots, classes et vitesses</summary><div style="margin-top:10px">
@@ -220,10 +236,12 @@ async function xero(C) {
 /* ---------- volet 2 : calculateur ---------- */
 const DIST0 = [50, 75, 100, 125, 150, 200, 250, 300, 400, 500];
 function p2() {
-  const L = lotOf(st.lot), C = L && L.classes.find(c => c.id === st.cls && c.v.length);
+  const L = lotOf(st.lot), C = L && (L.classes.find(c => c.id === st.cls && c.v.length) || (st.cls === 'L:' + L.id && L.v0 > 0 ? virt(L) : null));
   D.dists = D.dists || DIST0.slice(); D.u = D.u || 'mrad';
   $('#p2').innerHTML = `<div class="card">
-    ${C ? `<h2>${esc(L.nom)} · <span class="amb">${clsKey(C.p)} ${unit()}</span></h2><p class="mut" style="margin:0 0 10px">V0 ${fr(mean(C.v))} m/s · σ ${fr(sdv(C.v), 2)} · ${C.v.length} tirs · BC ${fr(L.bc, 3)}</p>`
+    ${D.arme.nom ? `<p class="mut" style="margin:0 0 6px">${esc(D.arme.nom)}</p>` : ''}
+    ${C && C.virt ? `<h2>${esc(L.nom)} · <span class="red">🔴 V0 non mesurée</span></h2><p class="mut" style="margin:0 0 10px">V0 ${fr(L.v0, 0)} m/s (${esc(L.src || 'fiche')}${L.sd ? ', σ ' + fr(L.sd, 2) : ''}) · BC G1 ${fr(L.bc, 3)} (${esc(L.bcn || '')}) · ${L.grains} gr. Mesure-la au Xero dans « Gérer » pour passer en vert.</p>`
+      : C ? `<h2>${esc(L.nom)} · <span class="amb">${clsKey(C.p)} ${unit()}</span></h2><p class="mut" style="margin:0 0 10px">V0 ${fr(mean(C.v))} m/s · σ ${fr(sdv(C.v), 2)} · ${C.v.length} tirs · BC ${fr(L.bc, 3)}</p>`
       : '<h2>Calculateur</h2><p class="mut">Choisis une munition à gauche.</p>'}
     <div class="row">
       <div><label for="az">Zéro (m)</label><input id="az" inputmode="numeric" value="${D.arme.zero}"></div>
@@ -245,7 +263,7 @@ function p2() {
 function calc(L, C) {
   if (!C) return;
   const sol = solve({ pas: 16, haut: 40, zero: D.arme.zero }, { bc: L.bc, modele: 'G1', grains: L.grains || 40, long: 15 }, mean(C.v), { T: 15, P: 1013, hum: 60 });
-  D.dists.forEach((d, i) => { const m = sol(d).hf / 10, e = $('#h' + i); if (!e) return;
+  D.dists.forEach((d, i) => { let m = sol(d).hf / 10; if (Math.abs(m) < .05) m = 0; const e = $('#h' + i); if (!e) return;
     e.textContent = D.u === 'mrad' ? (m > 0 ? '+' : '') + fr(m) : (m > 0 ? '+' : '') + Math.round(m * 3.43775 * 4); });
   const i = st.di ?? 5, d = D.dists[i], m = sol(d).hf / 10;
   $('#rtl').textContent = '· ' + d + ' m : tenue ' + (m >= 0 ? fr(m) + ' mrad haut' : fr(-m) + ' mrad bas');
