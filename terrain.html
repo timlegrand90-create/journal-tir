@@ -34,6 +34,8 @@ tr.sel td{box-shadow:inset 0 0 0 2px #FFB020}tr.click{cursor:pointer}td input{ma
     <label for="prof" style="margin-top:8px">Arme et munition</label><select id="prof"></select><div class="mut" id="pinfo" style="margin-top:6px"></div></div>
   <div class="card"><h2>Conditions</h2>
     <div class="row"><div><label for="T">Température (°C)</label><input id="T" inputmode="decimal"></div><div><label for="P">Pression station (hPa)</label><input id="P" inputmode="decimal"></div><div><label for="ang">Angle de tir (°, + en montée)</label><input id="ang" inputmode="decimal"></div></div>
+    <button class="btn b-amb" id="capt" style="width:100%;margin:2px 0 10px;min-height:64px;font-size:1.1em">📱 Tout capter : pose le téléphone sur la lunette, haut vers la cible</button>
+    <div id="captv" class="annc" style="display:none"></div>
     <div style="display:flex;gap:8px;margin-top:8px"><button class="btn b-cy" id="meteo" style="flex:1">Météo du lieu</button><button class="btn b-cy" id="gps" style="flex:1">Ma position (GPS)</button></div>
     <div class="row" style="margin-top:8px"><div><label for="cl">Cible : latitude</label><input id="cl" inputmode="decimal" placeholder="facultatif"></div><div><label for="cg">Cible : longitude</label><input id="cg" inputmode="decimal" placeholder="facultatif"></div><div><label for="az">Azimut du tir (°)</label><input id="az" inputmode="decimal" placeholder="auto"></div></div>
     <div class="mut" id="geo" style="margin-top:6px"></div></div>
@@ -283,6 +285,33 @@ function calibrer() {
   if (D >= 150) { p.pts = (p.pts || []).filter(q => q[0] !== D).concat([[D, target]]); }
   rec.res = out.join(' · '); p.cal.push(rec); save(); render(); $('#kres').textContent = rec.res; $('#kv0').value = ''; $('#kcor').value = '0';
 }
+/* ---------- tout capter : angle + azimut (capteurs du téléphone), position (GPS), température + pression (Open-Meteo) ---------- */
+async function capter() {
+  const box = $('#captv'); box.style.display = 'block';
+  try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission(); } catch (e) {}
+  const A = [], H = []; let abs = false;
+  const on = e => { if (e.beta != null) A.push(e.beta);
+    const h = e.webkitCompassHeading != null ? e.webkitCompassHeading : (e.absolute || e.type === 'deviceorientationabsolute') && e.alpha != null ? (360 - e.alpha) % 360 : null;
+    if (h != null) { H.push(h); abs = true; } };
+  window.addEventListener('deviceorientationabsolute', on); window.addEventListener('deviceorientation', on);
+  /* GPS + météo en parallèle */
+  const pos = new Promise(ok => { if (!navigator.geolocation) return ok(null); navigator.geolocation.getCurrentPosition(p => ok(p), () => ok(null), { enableHighAccuracy: true, timeout: 15000 }); });
+  for (let t = 3; t > 0; t--) { box.innerHTML = `<b style="font-size:1.3em">Ne bouge plus… ${t}</b><br>Téléphone à plat sur la lunette, le haut vers la cible.${A.length ? `<br>Angle ${fr(A[A.length - 1], 1)}°${H.length ? ' · azimut ' + Math.round(H[H.length - 1]) + '°' : ''}` : ''}`; await new Promise(r => setTimeout(r, 1000)); }
+  window.removeEventListener('deviceorientationabsolute', on); window.removeEventListener('deviceorientation', on);
+  const out = [];
+  if (A.length > 5) { const m = A.slice(-30).reduce((a, b) => a + b, 0) / Math.min(30, A.length); S.cond.ang = Math.round(m * 10) / 10; $('#ang').value = fr(S.cond.ang, 1); out.push('✅ angle ' + fr(S.cond.ang, 1) + '°'); }
+  else out.push('❌ angle : pas de capteur (saisis-le)');
+  if (H.length > 5 && abs) { const hs = H.slice(-30), x = hs.reduce((a, h) => a + Math.cos(h * Math.PI / 180), 0), y = hs.reduce((a, h) => a + Math.sin(h * Math.PI / 180), 0); S.cond.az = Math.round((Math.atan2(y, x) * 180 / Math.PI + 360) % 360); $('#az').value = S.cond.az; out.push('✅ azimut ' + S.cond.az + '° (boussole : l’acier de l’arme peut la tromper de quelques degrés, sans effet notable sur la hausse)'); }
+  else out.push('❌ azimut : pas de boussole');
+  box.innerHTML = out.join('<br>') + '<br>⏳ position et météo…';
+  const p = await pos;
+  if (p) { S.cond.lat = p.coords.latitude; S.cond.lon = p.coords.longitude; out.push('✅ position ' + fr(S.cond.lat, 4) + ', ' + fr(S.cond.lon, 4) + ' (±' + Math.round(p.coords.accuracy) + ' m)');
+    try { const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${S.cond.lat}&longitude=${S.cond.lon}&current=temperature_2m,surface_pressure`), j = await r.json();
+      S.cond.T = Math.round(j.current.temperature_2m * 10) / 10; S.cond.P = Math.round(j.current.surface_pressure); $('#T').value = fr(S.cond.T, 1); $('#P').value = S.cond.P;
+      out.push('✅ ' + fr(S.cond.T, 1) + ' °C · ' + S.cond.P + ' hPa (météo du lieu)'); } catch (e) { out.push('❌ météo : pas de réseau, garde ou saisis T et pression'); } }
+  else out.push('❌ position : GPS refusé ou introuvable');
+  box.innerHTML = out.join('<br>'); save(); render();
+}
 /* ---------- capteurs ---------- */
 function gps() {
   if (!navigator.geolocation) { $('#geo').textContent = 'GPS indisponible sur cet appareil.'; return; }
@@ -320,7 +349,7 @@ const c = S.cond; $('#T').value = fr(c.T, 1); $('#P').value = c.P; $('#ang').val
 [['T', 'T'], ['P', 'P'], ['ang', 'ang'], ['az', 'az']].forEach(([id, k]) => $('#' + id).oninput = () => { const v = num($('#' + id).value); S.cond[k] = id === 'az' ? (v == null ? '' : v) : (v ?? S.cond[k]); save(); render(); });
 $('#D').oninput = () => { const v = num($('#D').value); if (v >= 10 && v <= MAXD) { P().D = v; save(); } render(); };
 $('#prof').onchange = () => { S.cur = $('#prof').value; $('#D').value = ''; $('#kdist').value = ''; save(); render(); };
-$('#gps').onclick = gps; $('#meteo').onclick = meteo; $('#bx').onclick = xero; $('#kok').onclick = calibrer;
+$('#gps').onclick = gps; $('#capt').onclick = capter; $('#meteo').onclick = meteo; $('#bx').onclick = xero; $('#kok').onclick = calibrer;
 $('#copy').onclick = () => { const p = P(), E = env(); const t = `Assistant de tir — ${p.nom}\nV0 ${fr(p.v0, 1)} m/s à ${fr(p.tref, 0)} °C · ${p.charge.modele} ${fr(p.charge.bc, 3)} (fiche d'origine ${fr(p.orig.charge.bc, 3)})\nConditions : ${fr(E.T, 1)} °C, ${fr(E.P, 0)} hPa\nCalibrages :\n` + (p.cal.map(c => `- ${c.date} ${c.dist} m, ${c.n ? c.n + ' coups ' + fr(c.vm, 1) + ' m/s' : 'sans chrono'}, correction ${c.cor} clics → ${c.res}`).join('\n') || '- aucun');
   navigator.clipboard.writeText(t).then(() => toast('Résumé copié : colle-le dans la conversation avec Claude'), () => prompt('Copie ce texte :', t)); };
 function refit(p) { if (!p.pts || !p.pts.length) return null; const E = env(), clic = (p.arme.clic || .1) * (p.arme.track || 1);

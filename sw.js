@@ -1,4 +1,4 @@
-const CACHE = 'journal-tir-v35';
+const CACHE = 'journal-tir-v36';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './xero.js', './22.html', './rem700.html', './terrain.html', './manifest-terrain.webmanifest'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
