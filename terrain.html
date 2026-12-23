@@ -26,6 +26,7 @@ tr.sel td{box-shadow:inset 0 0 0 2px #FFB020}tr.click{cursor:pointer}td input{ma
 .annc{display:block;font-size:1.15em;line-height:1.5;color:#E6EAF0;background:#16242E;border:1px solid #2C3E4C;border-radius:12px;padding:10px 12px;margin:8px 0}.bign{font-size:1.9em;font-weight:800;color:#FFB020;vertical-align:-.12em}
 #rail{display:flex;gap:6px;overflow-x:auto}#rail button{flex:1 0 auto;min-width:52px;min-height:52px;border-radius:12px;border:2px solid transparent;color:#E6EAF0;font-weight:900;font-size:17px;cursor:pointer;line-height:1}#rail button small{display:block;font-size:11px;font-weight:800;color:#FFB020;margin-top:3px}#rail button.on{border-color:#FFB020;box-shadow:0 0 0 2px #FFB020 inset;color:#FFB020}
 @media(max-width:999px){#pS.on{padding-left:52px;box-sizing:border-box;width:100%;max-width:100%}#pS.on #rail{position:fixed;left:0;top:0;bottom:59px;width:56px;flex-direction:column;gap:4px;padding:6px 4px;background:var(--deep);border-right:1px solid var(--line);z-index:5;overflow-y:auto}#pS.on #rail button{flex:1 1 0;min-width:0;min-height:40px;font-size:16px;padding:0}}
+.mode{display:grid;grid-template-columns:1fr 1fr;gap:6px}.mode button{min-height:56px;border-radius:12px;border:2px solid var(--line);background:#16242E;color:var(--mut);font-weight:800;cursor:pointer;padding:6px}.mode button small{display:block;font-weight:600;font-size:11px;opacity:.85;margin-top:2px}.mode button.on{border-color:#FFB020;color:#FFB020;background:#3A2405}
 #ret.big{position:fixed;inset:0;z-index:20;background:#0E141B;padding:12px;overflow:auto;cursor:zoom-out}#ret.big #retbox{max-width:min(100%,130vh);margin:auto}
 </style></head><body>
 <main>
@@ -41,10 +42,18 @@ tr.sel td{box-shadow:inset 0 0 0 2px #FFB020}tr.click{cursor:pointer}td input{ma
     <div class="mut" id="geo" style="margin-top:6px"></div></div>
 </section>
 <section class="pane" id="pS"><div id="rail"></div>
+  <div class="mode"><button id="mCalc">🧮 Calcul seul<small>base de données, rien ne change</small></button><button id="mApp">🎓 Apprentissage · Xero ON<small>chaque série améliore la base</small></button></div>
+<button class="btn" id="aPlus" style="min-width:64px;font-size:1.6em">+</button></div>
+    <button class="btn b-amb" id="aGo" style="width:100%;min-height:64px;font-size:1.15em">📡 Lire le Xero et apprendre</button>
+    <div id="ares" class="mut" style="margin-top:8px"></div></div>
+  <div class="mut" id="calcInfo" style="display:none;margin:-4px 2px 4px"></div>
   <div class="card"><div class="row"><div><label for="D">Distance (m)</label><input id="D" inputmode="numeric" style="font-size:22px;font-weight:700"></div></div>
     <div class="kpis" style="margin-top:10px"><div class="kpi"><div class="big amb" id="kh">—</div><div class="mut" id="khl">clics haut</div></div><div class="kpi"><div class="big cy" id="kd">—</div><div class="mut" id="kdl">clics dérive</div></div><div class="kpi"><div class="big" id="kv">—</div><div class="mut">m/s à la cible</div></div></div>
     <p class="mut" id="ksrc" style="margin:8px 0 0"></p><div id="ktag" style="margin-top:6px"></div></div>
   <div class="card"><h2>Réticule <span class="mut" id="rtl"></span></h2><div id="rtx"></div><div id="ret" style="cursor:zoom-in"></div><p class="mut" id="rfoot"></p><label class="mut">Course de ta tourelle : clics max en hausse au-dessus du zéro<input id="tmax" inputmode="numeric" placeholder="à mesurer : tourne jusqu’en butée et compte"></label></div>
+  <div class="card" id="appCard" style="display:none;border:2px solid #4CC0F2"><h2>🎓 Après ta série</h2>
+    <p class="mut" style="margin:0 0 8px">Tire, puis indique de combien de clics il aurait fallu corriger pour centrer (0 si c’est au centre).</p>
+    <div style="display:flex;align-items:center;gap:8px;justify-content:center;margin-bottom:10px"><button class="btn" id="aMoins" style="min-width:64px;font-size:1.6em">−</button><div style="text-align:center"><div id="aCor" class="big amb" style="font-size:2.6em;font-weight:900">0</div><div class="mut">clics (+ = monter)</div></div>
   <div class="card"><h2>Table</h2><table id="tab"></table><p class="mut">Une couleur = un réglage de tourelle : tu tires toute la bande sans toucher, au réticule. ⟳ = tourne la tourelle. gr. = graduation de 0,2 mrad. Les clics tiennent compte du facteur de tourelle. Pas de vent : la dérive comprend seulement l'effet gyroscopique et la rotation de la Terre.</p></div>
 </section>
 <section class="pane" id="pK">
@@ -350,22 +359,27 @@ async function meteo() {
   } catch (e) { $('#geo').textContent = 'Pas de réseau : saisis la température et la pression à la main.'; }
 }
 let X = null;
-async function xero() {
-  const log = m => $('#log').textContent = m;
-  if (!navigator.bluetooth) { log('Bluetooth indisponible : ouvre la page dans Chrome (Android ou Windows).'); return; }
+async function xero(apprendre) {
+  const log = m => { $('#log').textContent = m; if (apprendre) $('#ares').textContent = m; };
+  if (!navigator.bluetooth) { log('Bluetooth indisponible : ouvre la page dans Chrome (Android ou Windows).'); return null; }
   try { log('Connexion au Xero…'); X = X || window.Xero.Client(() => {}); await X.open();
-    const it = (await X.list(5))[0]; if (!it) { log('Aucune séance sur le Xero.'); return; }
+    const it = (await X.list(5))[0]; if (!it) { log('Aucune séance sur le Xero.'); return null; }
     log('Téléchargement de la dernière séance…'); const f = parseFit((await X.pull(it)).buffer);
-    if (!f || !f.shots.length) { log('Séance illisible.'); return; } const v = f.shots.slice(-3);
-    $('#kv0').value = v.map(x => fr(x, 1)).join(' '); log('3 derniers coups de la séance du ' + (f.date || '') + ' ' + (f.heure || '') + ' : ' + v.map(x => fr(x, 1)).join(' · ') + ' m/s');
-  } catch (e) { log('Échec : ' + (e && e.message || e) + '. Rallume le Xero et réessaie.'); X = null; }
+    if (!f || !f.shots.length) { log('Séance illisible.'); return null; }
+    /* on ne prend que les coups pas encore lus : chaque coup compte une seule fois dans la moyenne */
+    const key = (f.date || '') + ' ' + (f.heure || ''), seen = (S.xseen = S.xseen || {})[key] || 0, v = f.shots.slice(seen);
+    if (!v.length) { log('Pas de nouveau coup sur le Xero depuis la dernière lecture (' + f.shots.length + ' coups déjà comptés).'); return []; }
+    S.xseen[key] = f.shots.length; save();
+    $('#kv0').value = v.map(x => fr(x, 1)).join(' '); log(v.length + ' nouveau' + (v.length > 1 ? 'x' : '') + ' coup' + (v.length > 1 ? 's' : '') + ' (séance du ' + (f.date || '') + ' ' + (f.heure || '') + ') : ' + v.map(x => fr(x, 1)).join(' · ') + ' m/s');
+    return v;
+  } catch (e) { log('Échec : ' + (e && e.message || e) + '. Rallume le Xero et réessaie.'); X = null; return null; }
 }
 /* ---------- liaison ---------- */
 const c = S.cond; $('#T').value = fr(c.T, 1); $('#P').value = c.P; $('#ang').value = c.ang || 0; if (c.az != null && c.az !== '') $('#az').value = c.az;
 [['T', 'T'], ['P', 'P'], ['ang', 'ang'], ['az', 'az']].forEach(([id, k]) => $('#' + id).oninput = () => { const v = num($('#' + id).value); S.cond[k] = id === 'az' ? (v == null ? '' : v) : (v ?? S.cond[k]); save(); render(); });
 $('#D').oninput = () => { const v = num($('#D').value); if (v >= 10 && v <= MAXD) { P().D = v; save(); } render(); };
 $('#prof').onchange = () => { S.cur = $('#prof').value; $('#D').value = ''; $('#kdist').value = ''; save(); render(); };
-$('#gps').onclick = gps; $('#capt').onclick = () => capter(); $('#meteo').onclick = meteo; $('#bx').onclick = xero; $('#kok').onclick = calibrer;
+$('#gps').onclick = gps; $('#capt').onclick = () => capter(); $('#meteo').onclick = meteo; $('#bx').onclick = () => xero(); $('#kok').onclick = calibrer;
 $('#copy').onclick = () => { const p = P(), E = env(); const t = `Assistant de tir — ${p.nom}\nV0 ${fr(p.v0, 1)} m/s à ${fr(p.tref, 0)} °C · ${p.charge.modele} ${fr(p.charge.bc, 3)} (fiche d'origine ${fr(p.orig.charge.bc, 3)})\nConditions : ${fr(E.T, 1)} °C, ${fr(E.P, 0)} hPa\nCalibrages :\n` + (p.cal.map(c => `- ${c.date} ${c.dist} m, ${c.n ? c.n + ' coups ' + fr(c.vm, 1) + ' m/s' : 'sans chrono'}, correction ${c.cor} clics → ${c.res}`).join('\n') || '- aucun');
   navigator.clipboard.writeText(t).then(() => toast('Résumé copié : colle-le dans la conversation avec Claude'), () => prompt('Copie ce texte :', t)); };
 $('#tok').onclick = () => { const p = P(), d = num($('#tdist').value), m = num($('#tdial').value), c = num($('#tmes').value);
@@ -376,6 +390,22 @@ $('#undo').onclick = () => { const p = P(), c = p.cal[p.cal.length - 1]; if (!c)
 $('#reset').onclick = () => { const p = P(); if (!confirm('Revenir à la fiche d’origine ? Les calibrages de cette fiche seront effacés.')) return; Object.assign(p, JSON.parse(JSON.stringify(p.orig)), { cal: [] }); save(); render(); };
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button,.pane').forEach(e => e.classList.remove('on')); b.classList.add('on'); $('#' + b.dataset.p).classList.add('on'); scrollTo(0, 0); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+/* ---------- mode : calcul seul ou apprentissage avec le Xero ---------- */
+function majMode() { const app = S.mode === 'app', p = P();
+  $('#mCalc').classList.toggle('on', !app); $('#mApp').classList.toggle('on', app);
+  $('#appCard').style.display = app ? '' : 'none'; $('#calcInfo').style.display = app ? 'none' : '';
+  $('#calcInfo').textContent = `Calcul sur ta base : V0 moyenne de ${v0n(p) || '?'} coups · ${(p.pts || []).length} relevés de hausse · rien n’est modifié.`; }
+$('#mCalc').onclick = () => { S.mode = 'calc'; save(); majMode(); };
+$('#mApp').onclick = () => { S.mode = 'app'; save(); majMode(); };
+let aCor = 0; const aSet = v => { aCor = v; $('#aCor').textContent = (v > 0 ? '+' : '') + v; };
+$('#aMoins').onclick = () => aSet(aCor - 1); $('#aPlus').onclick = () => aSet(aCor + 1);
+$('#aGo').onclick = async () => { const D = num($('#D').value) || P().D; if (!D) { $('#ares').textContent = 'Choisis d’abord la distance dans la barre de gauche.'; return; }
+  const v = await xero(true); if (v === null) return;
+  if (!v.length && aCor === 0) return;   /* rien de neuf : pas de calibrage */
+  $('#kdist').value = D; $('#kcor').value = aCor; if (!v.length) $('#kv0').value = '';
+  calibrer(); $('#ares').textContent = '✅ Appris à ' + D + ' m : ' + $('#kres').textContent; aSet(0); majMode(); };
 render();
+majMode();
 baroRetour();
 </script></body></html>
