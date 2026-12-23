@@ -224,7 +224,7 @@ function render() {
     const hm = r.hf / 10, wm = r.df / 10, cm = clic, ck = m => Math.abs(Math.round(m / cm));
     const tm = p.arme.tmax ? p.arme.tmax * cm : Infinity, HMAX = 10;
     let dH = 0, hold = hm, out = false;
-    if (!(hm <= HMAX && hm >= -4)) { dH = hm > 0 ? Math.ceil(hm - HMAX) : Math.floor(hm + 4);   /* le moins de clics possible : on tient au maximum dans l’arbre */ if (dH > tm) dH = Math.floor(tm); hold = hm - dH; out = hold > HMAX; }
+    if (!(hm <= 11 && hm >= -4))   /* sans cliquer jusqu’au bas du fil vertical gradué (11 mrad) */ { dH = hm > 0 ? Math.ceil(hm - HMAX) : Math.floor(hm + 4);   /* le moins de clics possible : on tient au maximum dans l’arbre */ if (dH > tm) dH = Math.floor(tm); hold = hm - dH; out = hold > HMAX; }
     const dial = (dir) => `<svg viewBox="-24 -24 48 48" class="dial"><circle r="20" fill="none" stroke="currentColor" stroke-width="3"/>${Array.from({ length: 12 }, (_, i) => `<line x1="0" y1="-20" x2="0" y2="-15" stroke="currentColor" stroke-width="2.5" transform="rotate(${i * 30})"/>`).join('')}
       ${dir ? `<path d="M0 11 L0 -9 M-7 -2 L0 -9 L7 -2" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" transform="rotate(${{ haut: 0, bas: 180, gauche: -90, droite: 90 }[dir]})"/>` : `<path d="M-9 -9 L9 9 M9 -9 L-9 9" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>`}</svg>`;
     const tile = (titre, k, dir) => k ? `<div class="tile go">${dial(dir)}<div class="tt">${titre}</div><div class="tn">${k}</div><div class="ts">clic${k > 1 ? 's' : ''} ${dir.toUpperCase()}</div></div>`
