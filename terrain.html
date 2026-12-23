@@ -22,6 +22,7 @@ tr.sel td{background:#2E2715}tr.click{cursor:pointer}td input{max-width:90px;min
 .pane{display:none;min-width:0}.pane.on{display:grid;gap:12px;align-content:start}
 #log{font-size:12px;color:var(--mut);white-space:pre-wrap}
 @media(min-width:1000px){main{grid-template-columns:1fr 1fr 1fr}.pane{display:grid!important;gap:12px;align-content:start}.tabs{display:none}main{padding-bottom:20px}}
+.plan{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 10px}.tile{border-radius:14px;padding:8px 6px;text-align:center;border:2px solid}.tile .dial{width:40px;height:40px}.tile .tt{font-size:.72em;font-weight:800;letter-spacing:.04em;opacity:.9}.tile .tn{font-size:2.6em;font-weight:900;line-height:1.05}.tile .ts{font-size:.75em;font-weight:800}.tile.go{background:#3A2405;border-color:#FFB020;color:#FFB020}.tile.no{background:#0E2A1C;border-color:#2FBF71;color:#2FBF71}.tile.vise{background:#16242E;border-color:#4CC0F2;color:#E6EAF0}
 .annc{display:block;font-size:1.15em;line-height:1.5;color:#E6EAF0;background:#16242E;border:1px solid #2C3E4C;border-radius:12px;padding:10px 12px;margin:8px 0}.bign{font-size:1.9em;font-weight:800;color:#FFB020;vertical-align:-.12em}
 #ret.big{position:fixed;inset:0;z-index:20;background:#0E141B;padding:12px;overflow:auto;cursor:zoom-out}#ret.big #retbox{max-width:min(100%,130vh);margin:auto}
 </style></head><body>
@@ -39,7 +40,7 @@ tr.sel td{background:#2E2715}tr.click{cursor:pointer}td input{max-width:90px;min
   <div class="card"><div class="row"><div><label for="D">Distance (m)</label><input id="D" inputmode="numeric" style="font-size:22px;font-weight:700"></div></div>
     <div class="kpis" style="margin-top:10px"><div class="kpi"><div class="big amb" id="kh">—</div><div class="mut" id="khl">clics haut</div></div><div class="kpi"><div class="big cy" id="kd">—</div><div class="mut" id="kdl">clics dérive</div></div><div class="kpi"><div class="big" id="kv">—</div><div class="mut">m/s à la cible</div></div></div>
     <p class="mut" id="ksrc" style="margin:8px 0 0"></p><div id="ktag" style="margin-top:6px"></div></div>
-  <div class="card"><h2>Réticule <span class="mut" id="rtl"></span></h2><div id="ret" style="cursor:zoom-in"></div><p class="mut" id="rtx">Rond orange : où poser la cible sans toucher aux tourelles.</p><label class="mut">Course de ta tourelle : clics max en hausse au-dessus du zéro<input id="tmax" inputmode="numeric" placeholder="à mesurer : tourne jusqu’en butée et compte"></label></div>
+  <div class="card"><h2>Réticule <span class="mut" id="rtl"></span></h2><div id="rtx"></div><div id="ret" style="cursor:zoom-in"></div><p class="mut" id="rfoot"></p><label class="mut">Course de ta tourelle : clics max en hausse au-dessus du zéro<input id="tmax" inputmode="numeric" placeholder="à mesurer : tourne jusqu’en butée et compte"></label></div>
   <div class="card"><h2>Table</h2><table id="tab"></table><p class="mut">Les clics tiennent compte du facteur de tourelle. Pas de vent : la dérive comprend seulement l'effet gyroscopique et la rotation de la Terre.</p></div>
 </section>
 <section class="pane" id="pK">
@@ -219,26 +220,24 @@ function render() {
   $('#tab').innerHTML = '<tr><th>Distance (m)</th><th>Hausse (clics)</th><th>mrad</th><th>Dérive (− = gauche)</th></tr>' + p.dists.map((x, i) => { const q = S1(x); return `<tr class="click${x === D ? ' sel' : ''}" data-d="${x}"><td><input data-i="${i}" inputmode="numeric" value="${x}"></td><td class="amb"><b>${Math.round(q.hf / (clic * 10))}</b></td><td>${fr(q.hf / 10, 1)}</td><td>${Math.round(q.df / (clic * 10))}</td></tr>`; }).join('');
   document.querySelectorAll('#tab [data-i]').forEach(e => e.onchange = () => { const v = num(e.value); if (v >= 10 && v <= MAXD) { p.dists[+e.dataset.i] = v; save(); render(); } });
   document.querySelectorAll('#tab tr[data-d]').forEach(t => t.onclick = ev => { if (ev.target.tagName === 'INPUT') return; $('#D').value = t.dataset.d; p.D = +t.dataset.d; save(); render(); });
-  $('#rtl').textContent = '· ' + D + ' m'; $('#ret').innerHTML = reticle(r.hf / 10, r.df / 10); $('#ret').onclick = () => $('#ret').classList.toggle('big');
-  $('#tmax').value = p.arme.tmax || ''; $('#tmax').onchange = () => { const v = num($('#tmax').value); p.arme.tmax = v > 0 ? Math.round(v) : null; save(); render(); };
-  { /* annonce : tourelle seule, réticule seul, ou tourelle + graduations */
-    const hm = r.hf / 10, wm = r.df / 10, cm = clic, n = x => Math.round(Math.abs(x) / .2);
-    const B = x => `<span class="bign">${x}</span>`;
-    const grad = (m, axe) => { const k = n(m); if (!k) return axe ? '' : 'au centre'; const L = Math.floor(k / 5), g = k % 5;
-      return axe ? `${B(k)} graduation${k > 1 ? 's' : ''} à ${m >= 0 ? 'gauche' : 'droite'}` : (L ? 'ligne ' + B(L) : '') + (L && g ? ' + ' : '') + (g ? B(g) + ' graduation' + (g > 1 ? 's' : '') : '') + (hm < 0 ? ' au-dessus' : ''); };
-    const ck = m => Math.abs(Math.round(m / cm)), cl = k => `<span class="bign">${k}</span> ${k > 1 ? 'clics' : 'clic'}`, hd = hm >= 0 ? 'haut' : 'bas', wd = wm >= 0 ? 'droite' : 'gauche';
-    const vent = n(wm) ? `<br>et ${grad(wm, 1)}` : '';
-    const L1 = `<b>Tourelle</b> : ${ck(hm) ? cl(ck(hm)) + ' ' + hd : 'hausse à zéro'}${ck(wm) ? ' · ' + cl(ck(wm)) + ' ' + wd : ''}`;
-    const tm = p.arme.tmax ? p.arme.tmax * cm : Infinity, HMAX = 10.8;   /* tm : course utile en mrad */
-    let L1b = L1, L2;
-    if (hm > tm) L1b = `<b>Tourelle seule impossible</b> : il faut ${cl(ck(hm))}, ta tourelle s’arrête à ${cl(p.arme.tmax)}`;
-    const sans = hm <= HMAX && hm >= -4;
-    if (sans) { L2 = `<b>Pas besoin de cliquer</b> : tourelles à zéro, vise au réticule<br>${grad(hm)}${vent}`; L1b = L1b.replace('<b>Tourelle</b>', '<b>ou à la tourelle</b>'); }
-    else { let dm = hm > 0 ? Math.ceil(hm - 5) : Math.floor(hm + 2); if (dm > tm) dm = Math.floor(tm); const rest = hm - dm;
-      L2 = rest > HMAX ? `<b class="red">Hors de portée</b> : même en butée (${cl(ck(dm))}), il manque ${fr(rest - HMAX, 1)} mrad sous la dernière ligne`
-        : `<b>Tourelle + réticule</b> : ${cl(ck(dm))} ${dm >= 0 ? 'haut' : 'bas'} puis<br>${grad(rest)}${vent}`; }
-    $('#rtx').innerHTML = `${sans ? `<span class="annc">${L2}</span><span class="annc">${L1b}</span>` : `<span class="annc">${L1b}</span><span class="annc">${L2}</span>`}<br>1 graduation = 0,2 mrad · « ligne 4 » = la barre 4 de l’arbre. Réticule premier plan : juste à tous les grossissements.`;
+  { /* plan de tir visuel : quoi faire sur chaque tourelle, puis où viser */
+    const hm = r.hf / 10, wm = r.df / 10, cm = clic, ck = m => Math.abs(Math.round(m / cm));
+    const tm = p.arme.tmax ? p.arme.tmax * cm : Infinity, HMAX = 10.8;
+    let dH = 0, hold = hm, out = false;
+    if (!(hm <= HMAX && hm >= -4)) { dH = hm > 0 ? Math.ceil(hm - 5) : Math.floor(hm + 2); if (dH > tm) dH = Math.floor(tm); hold = hm - dH; out = hold > HMAX; }
+    const dial = (dir) => `<svg viewBox="-24 -24 48 48" class="dial"><circle r="20" fill="none" stroke="currentColor" stroke-width="3"/>${Array.from({ length: 12 }, (_, i) => `<line x1="0" y1="-20" x2="0" y2="-15" stroke="currentColor" stroke-width="2.5" transform="rotate(${i * 30})"/>`).join('')}
+      ${dir ? `<path d="M0 11 L0 -9 M-7 -2 L0 -9 L7 -2" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" transform="rotate(${{ haut: 0, bas: 180, gauche: -90, droite: 90 }[dir]})"/>` : `<path d="M-9 -9 L9 9 M9 -9 L-9 9" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>`}</svg>`;
+    const tile = (titre, k, dir) => k ? `<div class="tile go">${dial(dir)}<div class="tt">${titre}</div><div class="tn">${k}</div><div class="ts">clic${k > 1 ? 's' : ''} ${dir.toUpperCase()}</div></div>`
+      : `<div class="tile no">${dial('')}<div class="tt">${titre}</div><div class="tn">0</div><div class="ts">NE TOUCHE PAS</div></div>`;
+    $('#rtx').innerHTML = `<div class="plan">${tile('TOURELLE HAUTEUR', ck(dH), dH >= 0 ? 'haut' : 'bas')}${tile('TOURELLE CÔTÉ', 0, '')}
+      <div class="tile vise"><svg viewBox="-24 -24 48 48" class="dial"><circle r="12" fill="none" stroke="#FF5A00" stroke-width="5"/><circle r="4" fill="#FF5A00"/><path d="M-22 0H-14M14 0H22M0 -22V-14M0 14V22" stroke="currentColor" stroke-width="3"/></svg><div class="tt">PUIS VISE</div><div class="tn" style="color:#FF7A1A">◉</div><div class="ts">LE ROND ORANGE ↓</div></div></div>
+      ${out ? '<div class="annc red" style="font-weight:800">Hors de portée : même en butée, la cible sort de l’arbre de Noël.</div>' : ''}`;
+    $('#ret').innerHTML = reticle(hold, wm); $('#ret').onclick = () => $('#ret').classList.toggle('big');
+    const alt = ck(hm) > (p.arme.tmax || Infinity) ? `tourelle seule impossible (butée ${p.arme.tmax} clics)` : `${ck(hm)} ${hm >= 0 ? '↑' : '↓'}${ck(wm) ? ' · ' + ck(wm) + (wm >= 0 ? ' →' : ' ←') : ''}`;
+    $('#rfoot').innerHTML = `Tout à la tourelle : <b>${alt}</b> · 1 graduation = 0,2 mrad · réticule premier plan, juste à tous les grossissements. Touche le réticule pour l’agrandir.`;
   }
+  $('#rtl').textContent = '· ' + D + ' m';
+  $('#tmax').value = p.arme.tmax || ''; $('#tmax').onchange = () => { const v = num($('#tmax').value); p.arme.tmax = v > 0 ? Math.round(v) : null; save(); render(); };
   if (!$('#kdist').value) $('#kdist').value = D;
   $('#hist').innerHTML = p.cal.length ? p.cal.map(c => `${esc(c.date)} · ${c.dist} m · ${c.n ? c.n + ' coups ' + fr(c.vm, 1) + ' m/s' : 'sans chrono'} · correction ${c.cor >= 0 ? '+' : ''}${fr(c.cor, 0)} clics → ${esc(c.res)}`).join('<br>') : 'Aucun calibrage pour cette fiche.';
 }
