@@ -48,7 +48,7 @@ tr.sel td{background:#2E2715}tr.click{cursor:pointer}td input{max-width:90px;min
     <div class="row" style="margin-top:8px"><div><label for="kdist">Distance tirée (m)</label><input id="kdist" inputmode="numeric"></div><div><label for="kcor">Correction pour centrer (clics, + = monter)</label><input id="kcor" inputmode="decimal" value="0"></div></div>
     <button class="btn b-amb" id="kok" style="width:100%;margin-top:10px">Recaler la table</button><div class="mut" id="kres" style="margin-top:8px"></div></div>
   <div class="card"><h2>Historique des calibrages</h2><div id="hist" class="mut"></div>
-    <button class="btn" id="copy" style="width:100%;margin-top:8px">Copier le résumé pour Claude</button><button class="btn" id="reset" style="width:100%;margin-top:8px">Revenir à la fiche d'origine</button></div>
+    <button class="btn" id="undo" style="width:100%;margin-top:8px">Annuler le dernier calibrage</button><button class="btn" id="copy" style="width:100%;margin-top:8px">Copier le résumé pour Claude</button><button class="btn" id="reset" style="width:100%;margin-top:8px">Revenir à la fiche d'origine</button></div>
 </section>
 </main>
 <nav class="tabs"><button class="on" data-p="pC">Conditions</button><button data-p="pS">Hausse</button><button data-p="pK">Calibrer</button></nav>
@@ -95,7 +95,7 @@ function solve(a, c, v0, E, bm = 1, dm = 1) {
   function run(al, xm, gx, gy, wind) {
     const dt = .0005, out = []; let s = [0, -h, 0, v0 * Math.cos(al), v0 * Math.sin(al), 0], t = 0, nx = 1;
     const der = S => { const f = wind ? wf(S[0], h0 + S[1]) : 0, rx = S[3] + wh * f, ry = S[4], rz = S[5] + wc * f, vr = Math.hypot(rx, ry, rz), kk = k * cd(vr / cs, g1) * vr; return [S[3], S[4], S[5], -kk * rx + gx, -kk * ry + gy, -kk * rz]; };
-    while (s[0] < xm + 1 && t < 8) {
+    while (s[0] < xm + 1 && t < 20) {
       const k1 = der(s), k2 = der(s.map((v, i) => v + k1[i] * dt / 2)), k3 = der(s.map((v, i) => v + k2[i] * dt / 2)), k4 = der(s.map((v, i) => v + k3[i] * dt));
       const s1 = s.map((v, i) => v + dt / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
       while (nx <= s1[0] && nx <= xm) { const f = (nx - s[0]) / (s1[0] - s[0]); out[nx] = { y: s[1] + f * (s1[1] - s[1]), z: s[2] + f * (s1[2] - s[2]), t: t + f * dt, v: Math.hypot(s[3] + f * (s1[3] - s[3]), s[4] + f * (s1[4] - s[4])) }; nx++; }
@@ -104,10 +104,10 @@ function solve(a, c, v0, E, bm = 1, dm = 1) {
     return out;
   }
   let al = h / zero; for (let i = 0; i < 4; i++) { const o = run(al, zero, 0, -g, false); al -= o[zero].y / zero; }
-  const out = run(al, 1200, -g * Math.sin(th), -g * Math.cos(th), true);
+  const out = run(al, MAXD, -g * Math.sin(th), -g * Math.cos(th), true);
   const lat = (E.lat ?? 48.7) * Math.PI / 180, az = E.az === '' || E.az == null ? null : E.az * Math.PI / 180, om = 7.292115e-5;
   const AJ = (.01 * sg - .0024 * Lc + .032) * .6508;
-  return x => { x = Math.min(1200, Math.max(1, Math.round(x))); const p = out[x] || out[out.length - 1];
+  return x => { x = Math.min(MAXD, Math.max(1, Math.round(x))); const p = out[x] || out[out.length - 1];
     const spin = 1.25 * (sg + 1.2) * p.t ** 1.83 * .0254, corH = om * x * p.t * Math.sin(lat), corV = az == null ? 0 : om * x * p.t * Math.cos(lat) * Math.sin(az);
     const hf = (-(p.y + corV) / x * 1000 + AJ * wc) * 10, df = dm * (-p.z / x * 1e4) - (spin + corH) / x * 1e4;
     return { hf, df, h: Math.round(hf), d: Math.round(df), v: p.v, e: .5 * c.grains * 6.479891e-5 * p.v ** 2, m: p.v / cs, sg, t: p.t }; };
@@ -154,7 +154,7 @@ function reticle(hold) {
 }
 
 /* ---------- profils : fiche envoyée par Claude (lien #p=…) ou fiches de départ ---------- */
-const KEY = 'terrain';
+const KEY = 'terrain', MAXD = 2000;
 const BASE = [
   { id: 'rem700-298', nom: 'Rem 700 · Lapua 136 N560 2,98 g', arme: { haut: 55, zero: 100, pas: 8, clic: .1 }, charge: { bc: .274, modele: 'G7', grains: 136, long: 34.6 }, v0: 890.8, tref: 9, sens: .5, src: 'Sheet Rem700 : 85 coups au chrono', dists: [100, 200, 300, 400, 500, 600, 700, 800, 900, 921] },
   { id: 'cz457-sk', nom: 'CZ 457 24" · SK Rifle Match', arme: { haut: 40, zero: 100, pas: 16, clic: .1 }, charge: { bc: .172, modele: 'G1', grains: 40, long: 15 }, v0: 327, tref: 15, sens: 0, src: 'V0 fabricant, non mesurée', dists: [50, 100, 150, 200, 250, 300, 350, 400, 450, 500] }];
@@ -178,7 +178,9 @@ function render() {
   const p = P(), E = env(), v0 = v0At(p, E.T), S1 = sol(p), clic = p.arme.clic || .1;
   $('#prof').innerHTML = S.profils.map(x => `<option value="${x.id}"${x.id === p.id ? ' selected' : ''}>${esc(x.nom)}</option>`).join('');
   $('#pinfo').textContent = `V0 ${fr(p.v0, 1)} m/s à ${fr(p.tref, 0)} °C${p.sens ? ' (' + fr(p.sens, 2) + ' m/s/°C)' : ''} · ${p.charge.modele} ${fr(p.charge.bc, 3)} · zéro ${p.arme.zero} m · lunette ${p.arme.haut} mm · ${p.src || ''}`;
-  const D = num($('#D').value) || p.D || p.dists[Math.min(5, p.dists.length - 1)], r = S1(D);
+  const Din = num($('#D').value), D = Din || p.D || p.dists[Math.min(5, p.dists.length - 1)];
+  if (Din != null && (Din < 10 || Din > MAXD)) { ['#kh', '#kd', '#kv'].forEach(k => $(k).textContent = '—'); $('#ksrc').innerHTML = '<span class="red">Distance hors limites : de 10 à ' + MAXD + ' m.</span>'; return; }
+  const r = S1(D);
   $('#kh').textContent = Math.abs(Math.round(r.hf / (clic * 10))); $('#khl').textContent = 'clics ' + (r.hf >= 0 ? 'haut' : 'bas') + ' · ' + fr(r.hf / 10, 1) + ' mrad';
   $('#kd').textContent = Math.abs(Math.round(r.df / (clic * 10))); $('#kdl').textContent = 'clics à corriger vers la ' + (r.df >= 0 ? 'droite' : 'gauche');
   $('#kv').textContent = fr(r.v, 0);
@@ -186,7 +188,7 @@ function render() {
   const n = p.cal.length, lv = n === 0 ? (/non mesur/i.test(p.src || '') ? ['🔴 Fiche non vérifiée', '#801A1A'] : ['🟠 V0 mesurée, pas encore calibrée au tir', '#9E540D']) : p.cal.some(c => c.dist >= 300) ? ['🟢 Calibrée au tir (' + n + '×, jusqu’à ' + Math.max(...p.cal.map(c => c.dist)) + ' m)', '#1A7845'] : ['🟡 Calibrée à courte distance (' + n + '×)', '#94800D'];
   $('#ktag').innerHTML = `<span class="tag" style="background:${lv[1]}">${lv[0]}</span>`;
   $('#tab').innerHTML = '<tr><th>Distance (m)</th><th>Hausse (clics)</th><th>mrad</th><th>Dérive (− = gauche)</th></tr>' + p.dists.map((x, i) => { const q = S1(x); return `<tr class="click${x === D ? ' sel' : ''}" data-d="${x}"><td><input data-i="${i}" inputmode="numeric" value="${x}"></td><td class="amb"><b>${Math.round(q.hf / (clic * 10))}</b></td><td>${fr(q.hf / 10, 1)}</td><td>${Math.round(q.df / (clic * 10))}</td></tr>`; }).join('');
-  document.querySelectorAll('#tab [data-i]').forEach(e => e.onchange = () => { const v = num(e.value); if (v >= 10 && v <= 1200) { p.dists[+e.dataset.i] = v; save(); render(); } });
+  document.querySelectorAll('#tab [data-i]').forEach(e => e.onchange = () => { const v = num(e.value); if (v >= 10 && v <= MAXD) { p.dists[+e.dataset.i] = v; save(); render(); } });
   document.querySelectorAll('#tab tr[data-d]').forEach(t => t.onclick = ev => { if (ev.target.tagName === 'INPUT') return; $('#D').value = t.dataset.d; p.D = +t.dataset.d; save(); render(); });
   $('#rtl').textContent = '· ' + D + ' m'; $('#ret').innerHTML = reticle(r.hf / 10);
   if (!$('#kdist').value) $('#kdist').value = D;
@@ -196,8 +198,8 @@ function render() {
 function calibrer() {
   const p = P(), E = env(), clic = p.arme.clic || .1, D = num($('#kdist').value), cor = num($('#kcor').value) || 0;
   const v = ($('#kv0').value.match(/\d{2,4}(?:[.,]\d+)?/g) || []).map(num).filter(x => x > 150 && x < 1500);
-  if (!D || D < 50) { $('#kres').textContent = 'Indique la distance tirée.'; return; }
-  const out = [], rec = { date: new Date().toLocaleDateString('fr-FR'), dist: D, cor, n: v.length, vm: v.length ? mean(v) : null, T: E.T, P: E.P };
+  if (!D || D < 50 || D > MAXD) { $('#kres').textContent = 'Indique la distance tirée (de 50 à ' + MAXD + ' m).'; return; }
+  const out = [], rec = { prev: { v0: p.v0, tref: p.tref, bc: p.charge.bc }, date: new Date().toLocaleDateString('fr-FR'), dist: D, cor, n: v.length, vm: v.length ? mean(v) : null, T: E.T, P: E.P };
   if (v.length) { const m = mean(v); p.v0 = Math.round((m - (p.sens || 0) * (E.T - (p.tref ?? E.T))) * 10) / 10; if (p.tref == null) p.tref = E.T; out.push('V0 recalée à ' + fr(m, 1) + ' m/s (' + v.length + ' coups' + (v.length > 1 ? ', σ ' + fr(sdv(v), 1) : '') + ')'); }
   const shown = sol(p)(D).hf / (clic * 10), target = Math.round(shown) + cor;
   if (D >= 250 && Math.abs(cor) >= 1) {
@@ -244,11 +246,12 @@ async function xero() {
 /* ---------- liaison ---------- */
 const c = S.cond; $('#T').value = fr(c.T, 1); $('#P').value = c.P; $('#ang').value = c.ang || 0; if (c.az != null && c.az !== '') $('#az').value = c.az;
 [['T', 'T'], ['P', 'P'], ['ang', 'ang'], ['az', 'az']].forEach(([id, k]) => $('#' + id).oninput = () => { const v = num($('#' + id).value); S.cond[k] = id === 'az' ? (v == null ? '' : v) : (v ?? S.cond[k]); save(); render(); });
-$('#D').oninput = () => { const v = num($('#D').value); if (v >= 10 && v <= 1200) { P().D = v; save(); render(); } };
+$('#D').oninput = () => { const v = num($('#D').value); if (v >= 10 && v <= MAXD) { P().D = v; save(); } render(); };
 $('#prof').onchange = () => { S.cur = $('#prof').value; $('#D').value = ''; $('#kdist').value = ''; save(); render(); };
 $('#gps').onclick = gps; $('#meteo').onclick = meteo; $('#bx').onclick = xero; $('#kok').onclick = calibrer;
 $('#copy').onclick = () => { const p = P(), E = env(); const t = `Assistant de tir — ${p.nom}\nV0 ${fr(p.v0, 1)} m/s à ${fr(p.tref, 0)} °C · ${p.charge.modele} ${fr(p.charge.bc, 3)} (fiche d'origine ${fr(p.orig.charge.bc, 3)})\nConditions : ${fr(E.T, 1)} °C, ${fr(E.P, 0)} hPa\nCalibrages :\n` + (p.cal.map(c => `- ${c.date} ${c.dist} m, ${c.n ? c.n + ' coups ' + fr(c.vm, 1) + ' m/s' : 'sans chrono'}, correction ${c.cor} clics → ${c.res}`).join('\n') || '- aucun');
   navigator.clipboard.writeText(t).then(() => toast('Résumé copié : colle-le dans la conversation avec Claude'), () => prompt('Copie ce texte :', t)); };
+$('#undo').onclick = () => { const p = P(), c = p.cal[p.cal.length - 1]; if (!c) { toast('Aucun calibrage à annuler'); return; } if (c.prev) { p.v0 = c.prev.v0; p.tref = c.prev.tref; p.charge.bc = c.prev.bc; } p.cal.pop(); save(); render(); toast('Dernier calibrage annulé'); };
 $('#reset').onclick = () => { const p = P(); if (!confirm('Revenir à la fiche d’origine ? Les calibrages de cette fiche seront effacés.')) return; Object.assign(p, JSON.parse(JSON.stringify(p.orig)), { cal: [] }); save(); render(); };
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button,.pane').forEach(e => e.classList.remove('on')); b.classList.add('on'); $('#' + b.dataset.p).classList.add('on'); scrollTo(0, 0); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
