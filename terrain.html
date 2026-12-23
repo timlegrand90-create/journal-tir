@@ -232,11 +232,12 @@ function render() {
     const tm = p.arme.tmax ? p.arme.tmax * cm : Infinity, HMAX = 10.8;   /* tm : course utile en mrad */
     let L1b = L1, L2;
     if (hm > tm) L1b = `<b>Tourelle seule impossible</b> : il faut ${cl(ck(hm))}, ta tourelle s’arrête à ${cl(p.arme.tmax)}`;
-    if (hm <= HMAX && hm >= -4) L2 = `<b>ou réticule seul</b> (tourelles à zéro) :<br>${grad(hm)}${vent}`;
+    const sans = hm <= HMAX && hm >= -4;
+    if (sans) { L2 = `<b>Pas besoin de cliquer</b> : tourelles à zéro, vise au réticule<br>${grad(hm)}${vent}`; L1b = L1b.replace('<b>Tourelle</b>', '<b>ou à la tourelle</b>'); }
     else { let dm = hm > 0 ? Math.ceil(hm - 5) : Math.floor(hm + 2); if (dm > tm) dm = Math.floor(tm); const rest = hm - dm;
       L2 = rest > HMAX ? `<b class="red">Hors de portée</b> : même en butée (${cl(ck(dm))}), il manque ${fr(rest - HMAX, 1)} mrad sous la dernière ligne`
         : `<b>Tourelle + réticule</b> : ${cl(ck(dm))} ${dm >= 0 ? 'haut' : 'bas'} puis<br>${grad(rest)}${vent}`; }
-    $('#rtx').innerHTML = `<span class="annc">${L1b}</span><span class="annc">${L2}</span><br>1 graduation = 0,2 mrad · « ligne 4 » = la barre 4 de l’arbre. Réticule premier plan : juste à tous les grossissements.`;
+    $('#rtx').innerHTML = `${sans ? `<span class="annc">${L2}</span><span class="annc">${L1b}</span>` : `<span class="annc">${L1b}</span><span class="annc">${L2}</span>`}<br>1 graduation = 0,2 mrad · « ligne 4 » = la barre 4 de l’arbre. Réticule premier plan : juste à tous les grossissements.`;
   }
   if (!$('#kdist').value) $('#kdist').value = D;
   $('#hist').innerHTML = p.cal.length ? p.cal.map(c => `${esc(c.date)} · ${c.dist} m · ${c.n ? c.n + ' coups ' + fr(c.vm, 1) + ' m/s' : 'sans chrono'} · correction ${c.cor >= 0 ? '+' : ''}${fr(c.cor, 0)} clics → ${esc(c.res)}`).join('<br>') : 'Aucun calibrage pour cette fiche.';
