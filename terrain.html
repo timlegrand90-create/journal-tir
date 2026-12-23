@@ -222,7 +222,7 @@ function render() {
   document.querySelectorAll('#tab tr[data-d]').forEach(t => t.onclick = ev => { if (ev.target.tagName === 'INPUT') return; $('#D').value = t.dataset.d; p.D = +t.dataset.d; save(); render(); });
   { /* plan de tir visuel : quoi faire sur chaque tourelle, puis où viser */
     const hm = r.hf / 10, wm = r.df / 10, cm = clic, ck = m => Math.abs(Math.round(m / cm));
-    const tm = p.arme.tmax ? p.arme.tmax * cm : Infinity, HMAX = 10.8;
+    const tm = p.arme.tmax ? p.arme.tmax * cm : Infinity, HMAX = 10;
     let dH = 0, hold = hm, out = false;
     if (!(hm <= HMAX && hm >= -4)) { dH = hm > 0 ? Math.ceil(hm - HMAX) : Math.floor(hm + 4);   /* le moins de clics possible : on tient au maximum dans l’arbre */ if (dH > tm) dH = Math.floor(tm); hold = hm - dH; out = hold > HMAX; }
     const dial = (dir) => `<svg viewBox="-24 -24 48 48" class="dial"><circle r="20" fill="none" stroke="currentColor" stroke-width="3"/>${Array.from({ length: 12 }, (_, i) => `<line x1="0" y1="-20" x2="0" y2="-15" stroke="currentColor" stroke-width="2.5" transform="rotate(${i * 30})"/>`).join('')}
