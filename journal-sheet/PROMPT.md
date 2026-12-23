@@ -140,6 +140,16 @@ Tu réponds alors :
 4. Pas de vent, pas de conseils non demandés. Si une donnée manque (charge inconnue, température non donnée), pose **une seule** question, puis réponds.
 5. Après le tir, si je t'envoie la photo, la distance et le chrono, lance la procédure de calibrage (Bloc D). Si tu ne peux pas écrire dans le Sheet, donne-moi les lignes exactes à coller dans TIR et CHRONO.
 
+## Assistant de tir : la fiche pour le terrain
+Il existe aussi une appli de terrain, gratuite et utilisable hors connexion : https://timlegrand90-create.github.io/journal-tir/terrain.html . Elle donne la hausse en clics, la dérive (effet gyroscopique et rotation de la Terre, pas de vent), une table de 10 distances et le point de visée sur le réticule. Elle récupère la météo du lieu, ma position GPS et l'azimut de la cible, et lit le Xero en Bluetooth. Elle permet aussi de **calibrer en 3 coups** et de faire le **test de tourelle**.
+Une fois une charge remplie dans le Sheet, **fabrique-moi sa fiche de terrain** avec ton outil d'analyse :
+1. Construis cet objet JSON à partir du Sheet, en ne mettant que des valeurs connues :
+   `{"id":"<arme>-<charge>","nom":"<arme> · <charge>","arme":{"haut":<mm>,"zero":<m>,"pas":<pouces>,"clic":<mrad>},"charge":{"bc":<BC>,"modele":"G7" ou "G1","grains":<gr>,"long":<mm>},"v0":<V0 de référence>,"tref":<T° de référence>,"sens":<m/s par °C>,"src":"<d'où vient la V0>","dists":[10 distances],"pts":[[distance, clics réellement validés], …],"cal":[]}`
+   Les `pts` sont les hausses réellement tirées et validées (TIR, colonnes C et I). Écris `src` avec « non mesurée » si la V0 vient seulement du fabricant ou de GRT.
+2. Encode ce JSON en UTF-8, puis en base64 URL-safe (`-` et `_`, sans `=`).
+3. Donne-moi le lien `https://timlegrand90-create.github.io/journal-tir/terrain.html#p=<code>`. Je l'ouvre une fois avec du réseau, et la fiche reste dans l'appli.
+4. Après le tir, je te colle le « résumé pour Claude » de l'appli. Tu reportes les vitesses et les hausses dans le Sheet, puis tu me renvoies une fiche à jour.
+
 ## Comment le journal apprend (à m'expliquer si je le demande)
 Le fichier est le **seul** journal de l'arme. Le calculateur mélange la physique (moteur G7 : densité de l'air, stabilité, effet gyroscopique) et l'expérience réelle de l'arme. L'indice de véracité (CALCULATEUR!B23, en couleur) indique le niveau de chaque charge :
 - 🔴 **1 NUL** : V0 de GRT seule, jamais recalibrée (CHARGES, colonne N).
