@@ -296,13 +296,13 @@ async function capter() {
   window.addEventListener('deviceorientationabsolute', on); window.addEventListener('deviceorientation', on);
   /* GPS + météo en parallèle */
   const pos = new Promise(ok => { if (!navigator.geolocation) return ok(null); navigator.geolocation.getCurrentPosition(p => ok(p), () => ok(null), { enableHighAccuracy: true, timeout: 15000 }); });
-  for (let t = 3; t > 0; t--) { box.innerHTML = `<b style="font-size:1.3em">Ne bouge plus… ${t}</b><br>Téléphone à plat sur la lunette, le haut vers la cible.${A.length ? `<br>Angle ${fr(A[A.length - 1], 1)}°${H.length ? ' · azimut ' + Math.round(H[H.length - 1]) + '°' : ''}` : ''}`; await new Promise(r => setTimeout(r, 1000)); }
+  for (let t = 3; t > 0 || (t > -5 && H.length < 6); t--) {   /* 3 s, et jusqu’à 5 s de plus si la boussole tarde à répondre */ box.innerHTML = `<b style="font-size:1.3em">Ne bouge plus… ${t > 0 ? t : 'j’attends la boussole'}</b><br>Téléphone à plat sur la lunette, le haut vers la cible.${A.length ? `<br>Angle ${fr(A[A.length - 1], 1)}°${H.length ? ' · azimut ' + Math.round(H[H.length - 1]) + '°' : ''}` : ''}`; await new Promise(r => setTimeout(r, 1000)); }
   window.removeEventListener('deviceorientationabsolute', on); window.removeEventListener('deviceorientation', on);
   const out = [];
   if (A.length > 5) { const m = A.slice(-30).reduce((a, b) => a + b, 0) / Math.min(30, A.length); S.cond.ang = Math.round(m * 10) / 10; $('#ang').value = fr(S.cond.ang, 1); out.push('✅ angle ' + fr(S.cond.ang, 1) + '°'); }
   else out.push('❌ angle : pas de capteur (saisis-le)');
   if (H.length > 5 && abs) { const hs = H.slice(-30), x = hs.reduce((a, h) => a + Math.cos(h * Math.PI / 180), 0), y = hs.reduce((a, h) => a + Math.sin(h * Math.PI / 180), 0); S.cond.az = Math.round((Math.atan2(y, x) * 180 / Math.PI + 360) % 360); $('#az').value = S.cond.az; out.push('✅ azimut ' + S.cond.az + '° (boussole : l’acier de l’arme peut la tromper de quelques degrés, sans effet notable sur la hausse)'); }
-  else out.push('❌ azimut : pas de boussole');
+  else out.push(S.cond.az != null && S.cond.az !== '' ? '⚠️ boussole muette : je garde l’azimut précédent ' + S.cond.az + '° (refais « Tout capter » ou fais un 8 avec le téléphone pour la réveiller)' : '❌ azimut : boussole muette (fais un 8 avec le téléphone, puis recommence)');
   box.innerHTML = out.join('<br>') + '<br>⏳ position et météo…';
   const p = await pos;
   if (p) { S.cond.lat = p.coords.latitude; S.cond.lon = p.coords.longitude; out.push('✅ position ' + fr(S.cond.lat, 4) + ', ' + fr(S.cond.lon, 4) + ' (±' + Math.round(p.coords.accuracy) + ' m)');
