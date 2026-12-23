@@ -219,7 +219,19 @@ function render() {
   document.querySelectorAll('#tab [data-i]').forEach(e => e.onchange = () => { const v = num(e.value); if (v >= 10 && v <= MAXD) { p.dists[+e.dataset.i] = v; save(); render(); } });
   document.querySelectorAll('#tab tr[data-d]').forEach(t => t.onclick = ev => { if (ev.target.tagName === 'INPUT') return; $('#D').value = t.dataset.d; p.D = +t.dataset.d; save(); render(); });
   $('#rtl').textContent = '· ' + D + ' m'; $('#ret').innerHTML = reticle(r.hf / 10, r.df / 10); $('#ret').onclick = () => $('#ret').classList.toggle('big');
-  $('#rtx').textContent = `Rond orange : où poser la cible sans toucher aux tourelles — ${fr(Math.abs(r.hf / 10), 1)} mrad ${r.hf >= 0 ? 'sous' : 'au-dessus'} du centre${Math.abs(r.df) >= 1 ? ', ' + fr(Math.abs(r.df / 10), 1) + ' mrad à ' + (r.df >= 0 ? 'gauche' : 'droite') : ''}. Réticule premier plan : juste à tous les grossissements.`;
+  { /* annonce : tourelle seule, réticule seul, ou tourelle + graduations */
+    const hm = r.hf / 10, wm = r.df / 10, cm = clic, n = x => Math.round(Math.abs(x) / .2);
+    const grad = (m, axe) => { const k = n(m); if (!k) return axe ? '' : 'au centre'; const L = Math.floor(k / 5), g = k % 5;
+      return axe ? `${k} graduation${k > 1 ? 's' : ''} à ${m >= 0 ? 'gauche' : 'droite'}` : (L ? 'ligne ' + L : '') + (L && g ? ' + ' : '') + (g ? g + ' graduation' + (g > 1 ? 's' : '') : '') + (hm < 0 ? ' au-dessus' : ''); };
+    const ck = m => Math.abs(Math.round(m / cm)), cl = k => k + (k > 1 ? ' clics' : ' clic'), hd = hm >= 0 ? 'haut' : 'bas', wd = wm >= 0 ? 'droite' : 'gauche';
+    const vent = n(wm) ? ` · ${grad(wm, 1)}` : '';
+    const L1 = `<b>Tourelle</b> : ${ck(hm) ? cl(ck(hm)) + ' ' + hd : 'hausse à zéro'}${ck(wm) ? ' · ' + cl(ck(wm)) + ' ' + wd : ''}`;
+    let L2;
+    if (hm <= 10.8 && hm >= -4) L2 = `<b>ou réticule seul</b> (tourelles à zéro) : ${grad(hm)}${vent}`;
+    else { const dm = hm > 0 ? Math.ceil(hm - 5) : Math.floor(hm + 2), rest = hm - dm;
+      L2 = `<b>Tourelle + réticule</b> : ${cl(ck(dm))} ${dm >= 0 ? 'haut' : 'bas'} puis ${grad(rest)}${vent}`; }
+    $('#rtx').innerHTML = `<span style="font-size:1.15em;line-height:1.6;color:#E6EAF0">${L1}<br>${L2}</span><br>1 graduation = 0,2 mrad · « ligne 4 » = la barre 4 de l’arbre. Réticule premier plan : juste à tous les grossissements.`;
+  }
   if (!$('#kdist').value) $('#kdist').value = D;
   $('#hist').innerHTML = p.cal.length ? p.cal.map(c => `${esc(c.date)} · ${c.dist} m · ${c.n ? c.n + ' coups ' + fr(c.vm, 1) + ' m/s' : 'sans chrono'} · correction ${c.cor >= 0 ? '+' : ''}${fr(c.cor, 0)} clics → ${esc(c.res)}`).join('<br>') : 'Aucun calibrage pour cette fiche.';
 }
