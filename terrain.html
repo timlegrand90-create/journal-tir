@@ -225,7 +225,7 @@ function render() {
   $('#kd').textContent = Math.abs(Math.round(r.df / (clic * 10))); $('#kdl').textContent = 'clics à corriger vers la ' + (r.df >= 0 ? 'droite' : 'gauche');
   $('#kv').textContent = fr(r.v, 0);
   $('#ksrc').textContent = `V0 du jour ${fr(v0, 1)} m/s pour ${fr(E.T, 0)} °C · ${fr(E.P, 0)} hPa${E.ang ? ' · angle ' + fr(E.ang, 0) + '°' : ''}${E.az !== '' ? ' · azimut ' + fr(E.az, 0) + '°' : ''}`;
-  const n = p.cal.length, lv = n === 0 ? (/non mesur/i.test(p.src || '') ? ['🔴 Fiche non vérifiée', '#801A1A'] : ['🟠 V0 mesurée, pas encore calibrée au tir', '#9E540D']) : p.cal.some(c => c.dist >= 300) ? ['🟢 Calibrée au tir (' + n + '×, jusqu’à ' + Math.max(...p.cal.map(c => c.dist)) + ' m)', '#1A7845'] : ['🟡 Calibrée à courte distance (' + n + '×)', '#94800D'];
+  const n = p.cal.length, vp = (p.pts || []).map(x => x[0]), lv = n === 0 && vp.length && Math.max(...vp) >= 300 ? ['🟢 Validée au tir (table jusqu’à ' + Math.max(...vp) + ' m)', '#1A7845'] : n === 0 ? (/non mesur/i.test(p.src || '') ? ['🔴 Fiche non vérifiée', '#801A1A'] : ['🟠 V0 mesurée, pas encore calibrée au tir', '#9E540D']) : p.cal.some(c => c.dist >= 300) ? ['🟢 Calibrée au tir (' + n + '×, jusqu’à ' + Math.max(...p.cal.map(c => c.dist)) + ' m)', '#1A7845'] : ['🟡 Calibrée à courte distance (' + n + '×)', '#94800D'];
   $('#ktag').innerHTML = `<span class="tag" style="background:${lv[1]}">${lv[0]}</span>`;
   const PS = planSerie(p, S1, clic), PAL = ['#0E2A1C', '#3A2405', '#13263A', '#2E1838', '#33310F'];
   $('#tab').innerHTML = '<tr><th>Distance (m)</th><th>Tourelle (clics)</th><th>Visée au réticule</th><th>Dérive</th><th class="mut">Tout tourelle</th></tr>' + p.dists.map((x, i) => { const q = S1(x), z = PS[x], w = Math.round(Math.abs(q.df / 10) / .2), chg = i === 0 || PS[p.dists[i - 1]]?.pal !== z.pal;
@@ -247,6 +247,9 @@ function render() {
     $('#rtx').innerHTML = `<div class="plan">${tile('TOURELLE HAUTEUR', ck(dH), dH >= 0 ? 'haut' : 'bas')}${tile('TOURELLE CÔTÉ', 0, '')}
       <div class="tile vise"><svg viewBox="-24 -24 48 48" class="dial"><circle r="12" fill="none" stroke="#FF5A00" stroke-width="5"/><circle r="4" fill="#FF5A00"/><path d="M-22 0H-14M14 0H22M0 -22V-14M0 14V22" stroke="currentColor" stroke-width="3"/></svg><div class="tt">PUIS VISE</div><div class="tn" style="color:#FF7A1A">◉</div><div class="ts">LE ROND ORANGE ↓</div></div></div>
       ${out ? '<div class="annc red" style="font-weight:800">Hors de portée : même en butée, la cible sort de l’arbre de Noël.</div>' : ''}`;
+    { const k = ck(dH), w = Math.round(Math.abs(wm) / .2);   /* les gros chiffres du haut suivent le même plan que les cases */
+      $('#kh').textContent = k; $('#khl').textContent = (k ? 'clics ' + (dH >= 0 ? 'haut' : 'bas') : 'clic : ne touche pas') + ' · puis visée ' + (out ? 'hors réticule' : holdTxt(hold));
+      $('#kd').textContent = w; $('#kdl').textContent = w ? 'graduation' + (w > 1 ? 's' : '') + ' · cible ' + (wm >= 0 ? 'à gauche' : 'à droite') + ' du centre' : 'pas de dérive à tenir'; }
     $('#ret').innerHTML = reticle(hold, wm); $('#ret').onclick = () => $('#ret').classList.toggle('big');
     const alt = ck(hm) > (p.arme.tmax || Infinity) ? `tourelle seule impossible (butée ${p.arme.tmax} clics)` : `${ck(hm)} ${hm >= 0 ? '↑' : '↓'}${ck(wm) ? ' · ' + ck(wm) + (wm >= 0 ? ' →' : ' ←') : ''}`;
     $('#rfoot').innerHTML = `Tout à la tourelle : <b>${alt}</b> · 1 graduation = 0,2 mrad · réticule premier plan, juste à tous les grossissements. Touche le réticule pour l’agrandir.`;
