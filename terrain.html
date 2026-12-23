@@ -24,6 +24,8 @@ tr.sel td{box-shadow:inset 0 0 0 2px #FFB020}tr.click{cursor:pointer}td input{ma
 @media(min-width:1000px){main{grid-template-columns:1fr 1fr 1fr}.pane{display:grid!important;gap:12px;align-content:start}.tabs{display:none}main{padding-bottom:20px}}
 .plan{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 10px}.tile{border-radius:14px;padding:8px 6px;text-align:center;border:2px solid}.tile .dial{width:40px;height:40px}.tile .tt{font-size:.72em;font-weight:800;letter-spacing:.04em;opacity:.9}.tile .tn{font-size:2.6em;font-weight:900;line-height:1.05}.tile .ts{font-size:.75em;font-weight:800}.tile.go{background:#3A2405;border-color:#FFB020;color:#FFB020}.tile.no{background:#0E2A1C;border-color:#2FBF71;color:#2FBF71}.tile.vise{background:#16242E;border-color:#4CC0F2;color:#E6EAF0}
 .annc{display:block;font-size:1.15em;line-height:1.5;color:#E6EAF0;background:#16242E;border:1px solid #2C3E4C;border-radius:12px;padding:10px 12px;margin:8px 0}.bign{font-size:1.9em;font-weight:800;color:#FFB020;vertical-align:-.12em}
+#rail{display:flex;gap:6px;overflow-x:auto}#rail button{flex:1 0 auto;min-width:52px;min-height:52px;border-radius:12px;border:2px solid transparent;color:#E6EAF0;font-weight:900;font-size:17px;cursor:pointer;line-height:1}#rail button small{display:block;font-size:11px;font-weight:800;color:#FFB020;margin-top:3px}#rail button.on{border-color:#FFB020;box-shadow:0 0 0 2px #FFB020 inset;color:#FFB020}
+@media(max-width:999px){#pS.on{padding-left:52px;box-sizing:border-box;width:100%;max-width:100%}#pS.on #rail{position:fixed;left:0;top:0;bottom:59px;width:56px;flex-direction:column;gap:4px;padding:6px 4px;background:var(--deep);border-right:1px solid var(--line);z-index:5;overflow-y:auto}#pS.on #rail button{flex:1 1 0;min-width:0;min-height:40px;font-size:16px;padding:0}}
 #ret.big{position:fixed;inset:0;z-index:20;background:#0E141B;padding:12px;overflow:auto;cursor:zoom-out}#ret.big #retbox{max-width:min(100%,130vh);margin:auto}
 </style></head><body>
 <main>
@@ -36,7 +38,7 @@ tr.sel td{box-shadow:inset 0 0 0 2px #FFB020}tr.click{cursor:pointer}td input{ma
     <div class="row" style="margin-top:8px"><div><label for="cl">Cible : latitude</label><input id="cl" inputmode="decimal" placeholder="facultatif"></div><div><label for="cg">Cible : longitude</label><input id="cg" inputmode="decimal" placeholder="facultatif"></div><div><label for="az">Azimut du tir (°)</label><input id="az" inputmode="decimal" placeholder="auto"></div></div>
     <div class="mut" id="geo" style="margin-top:6px"></div></div>
 </section>
-<section class="pane" id="pS">
+<section class="pane" id="pS"><div id="rail"></div>
   <div class="card"><div class="row"><div><label for="D">Distance (m)</label><input id="D" inputmode="numeric" style="font-size:22px;font-weight:700"></div></div>
     <div class="kpis" style="margin-top:10px"><div class="kpi"><div class="big amb" id="kh">—</div><div class="mut" id="khl">clics haut</div></div><div class="kpi"><div class="big cy" id="kd">—</div><div class="mut" id="kdl">clics dérive</div></div><div class="kpi"><div class="big" id="kv">—</div><div class="mut">m/s à la cible</div></div></div>
     <p class="mut" id="ksrc" style="margin:8px 0 0"></p><div id="ktag" style="margin-top:6px"></div></div>
@@ -186,8 +188,9 @@ function reticle(hold, wind) {
 const KEY = 'terrain', MAXD = 2000;
 const BASE = [
   { id: 'rem700-298', nom: 'Rem 700 · Lapua 136 N560 2,98 g', arme: { haut: 55, zero: 100, pas: 8, clic: .1 }, charge: { bc: .274, modele: 'G7', grains: 136, long: 34.6 }, v0: 890.8, tref: 9, sens: .5, src: 'Sheet Rem700 : 85 coups au chrono', pts: [[200, 5], [300, 12], [800, 71]], dists: [100, 200, 300, 400, 500, 600, 700, 800, 900, 921] },
-  { id: 'cz457-sk', nom: 'CZ 457 24" · SK Rifle Match', arme: { haut: 40, zero: 100, pas: 16, clic: .1 }, charge: { bc: .116, modele: 'G1', grains: 40, long: 15 }, v0: 332, tref: 10, sens: 0, src: 'Table validée au tir : 200 m = 64, 300 m = 144, 400 m = 241 clics', pts: [[200, 64], [300, 144], [400, 241]], dists: [50, 100, 150, 200, 250, 300, 350, 400, 450, 500] }];
+  { id: 'cz457-sk', nom: 'CZ 457 24" · SK Rifle Match', arme: { haut: 40, zero: 100, pas: 16, clic: .1 }, charge: { bc: .116, modele: 'G1', grains: 40, long: 15 }, v0: 332, tref: 10, sens: 0, src: 'Table validée au tir : 200 m = 64, 300 m = 144, 400 m = 241 clics', pts: [[200, 64], [300, 144], [400, 241]], dists: [100, 150, 200, 250, 300, 350, 400, 450, 500] }];
 let S; try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+try { const z = S && S.profils.find(x => x.id === 'cz457-sk'); if (z && z.dists.join() === '50,100,150,200,250,300,350,400,450,500') z.dists = [100, 150, 200, 250, 300, 350, 400, 450, 500]; } catch (e) {}
 S = S || { profils: BASE.map(p => Object.assign({}, p, { orig: JSON.parse(JSON.stringify(p)), cal: [] })), cur: BASE[0].id, cond: { T: 15, P: 1013, ang: 0 } };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 /* import d'une fiche par lien : #p=<JSON en base64url> */
@@ -227,6 +230,9 @@ function render() {
   $('#ksrc').textContent = `V0 du jour ${fr(v0, 1)} m/s pour ${fr(E.T, 0)} °C · ${fr(E.P, 0)} hPa${E.ang ? ' · angle ' + fr(E.ang, 0) + '°' : ''}${E.az !== '' ? ' · azimut ' + fr(E.az, 0) + '°' : ''}`;
   const n = p.cal.length, vp = (p.pts || []).map(x => x[0]), lv = n === 0 && vp.length && Math.max(...vp) >= 300 ? ['🟢 Validée au tir (table jusqu’à ' + Math.max(...vp) + ' m)', '#1A7845'] : n === 0 ? (/non mesur/i.test(p.src || '') ? ['🔴 Fiche non vérifiée', '#801A1A'] : ['🟠 V0 mesurée, pas encore calibrée au tir', '#9E540D']) : p.cal.some(c => c.dist >= 300) ? ['🟢 Calibrée au tir (' + n + '×, jusqu’à ' + Math.max(...p.cal.map(c => c.dist)) + ' m)', '#1A7845'] : ['🟡 Calibrée à courte distance (' + n + '×)', '#94800D'];
   $('#ktag').innerHTML = `<span class="tag" style="background:${lv[1]}">${lv[0]}</span>`;
+  { const PSr = planSerie(p, S1, clic), PALr = ['#0E2A1C', '#3A2405', '#13263A', '#2E1838', '#33310F'], ds = [...p.dists].sort((a, b) => a - b);
+    $('#rail').innerHTML = ds.map((x, i) => { const z = PSr[x], chg = i > 0 && PSr[ds[i - 1]].pal !== z.pal; return `<button data-rd="${x}" class="${x === D ? 'on' : ''}" style="background:${PALr[(z.pal - 1) % PALr.length]}">${x}${chg ? `<small>⟳ ${Math.round(z.dial / clic)}</small>` : ''}</button>`; }).join('');
+    document.querySelectorAll('#rail [data-rd]').forEach(b => b.onclick = () => { $('#D').value = b.dataset.rd; p.D = +b.dataset.rd; save(); render(); }); }
   const PS = planSerie(p, S1, clic), PAL = ['#0E2A1C', '#3A2405', '#13263A', '#2E1838', '#33310F'];
   $('#tab').innerHTML = '<tr><th>Distance (m)</th><th>Tourelle (clics)</th><th>Visée au réticule</th><th>Dérive</th><th class="mut">Tout tourelle</th></tr>' + p.dists.map((x, i) => { const q = S1(x), z = PS[x], w = Math.round(Math.abs(q.df / 10) / .2), chg = i === 0 || PS[p.dists[i - 1]]?.pal !== z.pal;
     return `<tr class="click${x === D ? ' sel' : ''}" data-d="${x}" style="background:${PAL[(z.pal - 1) % PAL.length]}${chg && i ? ';border-top:3px solid #FFB020' : ''}"><td><input data-i="${i}" inputmode="numeric" value="${x}"></td>
