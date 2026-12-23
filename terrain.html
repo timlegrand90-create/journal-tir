@@ -404,6 +404,8 @@ $('#aGo').onclick = async () => { const D = num($('#D').value) || P().D; if (!D)
   if (!v.length && aCor === 0) return;   /* rien de neuf : pas de calibrage */
   $('#kdist').value = D; $('#kcor').value = aCor; if (!v.length) $('#kv0').value = '';
   calibrer(); $('#ares').textContent = '✅ Appris à ' + D + ' m : ' + $('#kres').textContent; aSet(0); majMode(); };
+/* fiches jamais ajustées : le BC est recalé une fois sur leurs relevés de tir */
+S.profils.forEach(p => { if (!p.fit && p.pts && p.pts.some(q => q[0] >= 250)) { refit(p); p.fit = 1; } }); save();
 render();
 majMode();
 baroRetour();
