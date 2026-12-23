@@ -35,7 +35,7 @@ tr.sel td{box-shadow:inset 0 0 0 2px #FFB020}tr.click{cursor:pointer}td input{ma
   <div class="card"><h2>Conditions</h2>
     <div class="row"><div><label for="T">Température (°C)</label><input id="T" inputmode="decimal"></div><div><label for="P">Pression station (hPa)</label><input id="P" inputmode="decimal"></div><div><label for="ang">Angle de tir (°, + en montée)</label><input id="ang" inputmode="decimal"></div></div>
     <button class="btn b-amb" id="capt" style="width:100%;margin:2px 0 10px;min-height:64px;font-size:1.1em">📱 Tout capter : pose le téléphone sur la lunette, haut vers la cible</button>
-    <div id="captv" class="annc" style="display:none"></div>
+    <div id="captv" class="annc" style="display:none"></div><p class="mut" style="margin:-4px 0 8px">Pression hors connexion : <a href="https://github.com/timlegrand90-create/journal-tir/releases/download/baro-latest/barometre-tir.apk" onclick="S.noBaroApp=false;S.noBaro=false;save()">appli « Baromètre tir » (Android, gratuite)</a></p>
     <div style="display:flex;gap:8px;margin-top:8px"><button class="btn b-cy" id="meteo" style="flex:1">Météo du lieu</button><button class="btn b-cy" id="gps" style="flex:1">Ma position (GPS)</button></div>
     <div class="row" style="margin-top:8px"><div><label for="cl">Cible : latitude</label><input id="cl" inputmode="decimal" placeholder="facultatif"></div><div><label for="cg">Cible : longitude</label><input id="cg" inputmode="decimal" placeholder="facultatif"></div><div><label for="az">Azimut du tir (°)</label><input id="az" inputmode="decimal" placeholder="auto"></div></div>
     <div class="mut" id="geo" style="margin-top:6px"></div></div>
@@ -202,6 +202,13 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
     if (i >= 0) S.profils[i] = np; else S.profils.push(np); S.cur = p.id; save(); history.replaceState(null, '', location.pathname); toast('Fiche reçue : ' + p.nom);
   } catch (e) { toast('Lien de fiche illisible'); } })();
 window.addEventListener('hashchange', () => { if (/#p=/.test(location.hash)) location.reload(); });
+function baroRetour() { const m = location.hash.match(/#baro=([^&]+)/); if (!m) return false;
+  let t0 = 0; try { t0 = +localStorage.getItem('capt_pending') || 0; localStorage.removeItem('capt_pending'); } catch (e) {}
+  history.replaceState(null, '', location.pathname); if (Date.now() - t0 > 120000) return false;
+  const v = parseFloat(m[1]), b = isFinite(v) && v > 500 && v < 1100 ? { P: v } : { k: m[1] };
+  if (b.k === 'noapp') S.noBaroApp = true; if (b.k === 'none') S.noBaro = true; save();
+  setTimeout(() => { document.querySelector('.tabs [data-p=pC]')?.click(); capter(b); }, 300); return true; }
+window.addEventListener('hashchange', baroRetour);
 function toast(t) { const d = document.createElement('div'); d.textContent = t; d.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);background:#16242E;border:1px solid #4CC0F2;color:#E6EAF0;padding:10px 14px;border-radius:12px;z-index:9'; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
 const P = () => S.profils.find(p => p.id === S.cur) || S.profils[0];
 const v0At = (p, T) => p.v0 + (p.sens || 0) * (T - (p.tref ?? T));
@@ -286,8 +293,17 @@ function calibrer() {
   rec.res = out.join(' · '); p.cal.push(rec); save(); render(); $('#kres').textContent = rec.res; $('#kv0').value = ''; $('#kcor').value = '0';
 }
 /* ---------- tout capter : angle + azimut (capteurs du téléphone), position (GPS), température + pression (Open-Meteo) ---------- */
-async function capter() {
+const BARO_APK = 'https://github.com/timlegrand90-create/journal-tir/releases/download/baro-latest/barometre-tir.apk';
+async function capter(baro) {
   const box = $('#captv'); box.style.display = 'block';
+  /* Android : on passe d'abord par l'appli « Baromètre tir » (vrai capteur de pression, hors connexion), qui revient ici avec #baro=… */
+  if (!baro && /Android/i.test(navigator.userAgent) && !S.noBaroApp && !S.noBaro) {
+    try { localStorage.setItem('capt_pending', String(Date.now())); } catch (e) {}
+    const ret = location.origin + location.pathname;
+    box.innerHTML = '<b>Lecture du baromètre…</b>';
+    location.href = `intent://lire?ret=${encodeURIComponent(ret)}#Intent;scheme=jtirbaro;package=fr.timlegrand.jtirbaro;S.browser_fallback_url=${encodeURIComponent(ret + '#baro=noapp')};end`;
+    return;
+  }
   try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission(); } catch (e) {}
   const A = [], H = []; let abs = false;
   const on = e => { if (e.beta != null) A.push(e.beta);
@@ -298,7 +314,10 @@ async function capter() {
   const pos = new Promise(ok => { if (!navigator.geolocation) return ok(null); navigator.geolocation.getCurrentPosition(p => ok(p), () => ok(null), { enableHighAccuracy: true, timeout: 15000 }); });
   for (let t = 3; t > 0 || (t > -5 && H.length < 6); t--) {   /* 3 s, et jusqu’à 5 s de plus si la boussole tarde à répondre */ box.innerHTML = `<b style="font-size:1.3em">Ne bouge plus… ${t > 0 ? t : 'j’attends la boussole'}</b><br>Téléphone à plat sur la lunette, le haut vers la cible.${A.length ? `<br>Angle ${fr(A[A.length - 1], 1)}°${H.length ? ' · azimut ' + Math.round(H[H.length - 1]) + '°' : ''}` : ''}`; await new Promise(r => setTimeout(r, 1000)); }
   window.removeEventListener('deviceorientationabsolute', on); window.removeEventListener('deviceorientation', on);
-  const out = [];
+  const out = [], bOK = baro && baro.P != null;
+  if (bOK) { S.cond.P = Math.round(baro.P * 10) / 10; $('#P').value = fr(S.cond.P, 1); out.push('✅ pression ' + fr(S.cond.P, 1) + ' hPa (baromètre du téléphone, hors connexion)'); }
+  else if (baro && baro.k === 'none') out.push('ℹ️ pas de baromètre dans ce téléphone : pression prise sur la météo');
+  else if (baro && baro.k === 'noapp') out.push(`ℹ️ appli « Baromètre tir » absente : <a href="${BARO_APK}" onclick="S.noBaroApp=false;save()">l’installer</a> pour la pression hors connexion`);
   if (A.length > 5) { const m = A.slice(-30).reduce((a, b) => a + b, 0) / Math.min(30, A.length); S.cond.ang = Math.round(m * 10) / 10; $('#ang').value = fr(S.cond.ang, 1); out.push('✅ angle ' + fr(S.cond.ang, 1) + '°'); }
   else out.push('❌ angle : pas de capteur (saisis-le)');
   if (H.length > 5 && abs) { const hs = H.slice(-30), x = hs.reduce((a, h) => a + Math.cos(h * Math.PI / 180), 0), y = hs.reduce((a, h) => a + Math.sin(h * Math.PI / 180), 0); S.cond.az = Math.round((Math.atan2(y, x) * 180 / Math.PI + 360) % 360); $('#az').value = S.cond.az; out.push('✅ azimut ' + S.cond.az + '° (boussole : l’acier de l’arme peut la tromper de quelques degrés, sans effet notable sur la hausse)'); }
@@ -307,8 +326,9 @@ async function capter() {
   const p = await pos;
   if (p) { S.cond.lat = p.coords.latitude; S.cond.lon = p.coords.longitude; out.push('✅ position ' + fr(S.cond.lat, 4) + ', ' + fr(S.cond.lon, 4) + ' (±' + Math.round(p.coords.accuracy) + ' m)');
     try { const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${S.cond.lat}&longitude=${S.cond.lon}&current=temperature_2m,surface_pressure`), j = await r.json();
-      S.cond.T = Math.round(j.current.temperature_2m * 10) / 10; S.cond.P = Math.round(j.current.surface_pressure); $('#T').value = fr(S.cond.T, 1); $('#P').value = S.cond.P;
-      out.push('✅ ' + fr(S.cond.T, 1) + ' °C · ' + S.cond.P + ' hPa (météo du lieu)'); } catch (e) { out.push('❌ météo : pas de réseau, garde ou saisis T et pression'); } }
+      S.cond.T = Math.round(j.current.temperature_2m * 10) / 10; $('#T').value = fr(S.cond.T, 1);
+      if (!bOK) { S.cond.P = Math.round(j.current.surface_pressure); $('#P').value = S.cond.P; }
+      out.push('✅ ' + fr(S.cond.T, 1) + ' °C (météo du lieu)' + (bOK ? '' : ' · ' + S.cond.P + ' hPa (météo du lieu)')); } catch (e) { out.push(bOK ? '❌ température : pas de réseau, garde ou saisis-la' : '❌ météo : pas de réseau, garde ou saisis T et pression'); } }
   else out.push('❌ position : GPS refusé ou introuvable');
   box.innerHTML = out.join('<br>'); save(); render();
 }
@@ -349,7 +369,7 @@ const c = S.cond; $('#T').value = fr(c.T, 1); $('#P').value = c.P; $('#ang').val
 [['T', 'T'], ['P', 'P'], ['ang', 'ang'], ['az', 'az']].forEach(([id, k]) => $('#' + id).oninput = () => { const v = num($('#' + id).value); S.cond[k] = id === 'az' ? (v == null ? '' : v) : (v ?? S.cond[k]); save(); render(); });
 $('#D').oninput = () => { const v = num($('#D').value); if (v >= 10 && v <= MAXD) { P().D = v; save(); } render(); };
 $('#prof').onchange = () => { S.cur = $('#prof').value; $('#D').value = ''; $('#kdist').value = ''; save(); render(); };
-$('#gps').onclick = gps; $('#capt').onclick = capter; $('#meteo').onclick = meteo; $('#bx').onclick = xero; $('#kok').onclick = calibrer;
+$('#gps').onclick = gps; $('#capt').onclick = () => capter(); $('#meteo').onclick = meteo; $('#bx').onclick = xero; $('#kok').onclick = calibrer;
 $('#copy').onclick = () => { const p = P(), E = env(); const t = `Assistant de tir — ${p.nom}\nV0 ${fr(p.v0, 1)} m/s à ${fr(p.tref, 0)} °C · ${p.charge.modele} ${fr(p.charge.bc, 3)} (fiche d'origine ${fr(p.orig.charge.bc, 3)})\nConditions : ${fr(E.T, 1)} °C, ${fr(E.P, 0)} hPa\nCalibrages :\n` + (p.cal.map(c => `- ${c.date} ${c.dist} m, ${c.n ? c.n + ' coups ' + fr(c.vm, 1) + ' m/s' : 'sans chrono'}, correction ${c.cor} clics → ${c.res}`).join('\n') || '- aucun');
   navigator.clipboard.writeText(t).then(() => toast('Résumé copié : colle-le dans la conversation avec Claude'), () => prompt('Copie ce texte :', t)); };
 function refit(p) { if (!p.pts || !p.pts.length) return null; const E = env(), clic = (p.arme.clic || .1) * (p.arme.track || 1);
@@ -365,4 +385,5 @@ $('#reset').onclick = () => { const p = P(); if (!confirm('Revenir à la fiche d
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button,.pane').forEach(e => e.classList.remove('on')); b.classList.add('on'); $('#' + b.dataset.p).classList.add('on'); scrollTo(0, 0); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 render();
+baroRetour();
 </script></body></html>
