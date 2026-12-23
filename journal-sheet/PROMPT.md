@@ -1,6 +1,6 @@
 # PROMPT — Journal de tir + appli V0 (à coller dans une nouvelle conversation Claude)
 
-> Colle simplement tout ce texte dans une nouvelle conversation avec Claude, puis laisse-toi guider. Pas de fichier à joindre. Prévois un ordinateur pour l'installation (10 minutes) ; ensuite, le téléphone suffit.
+> Joins ce fichier à une nouvelle conversation avec Claude (ou colle tout le texte), écris « vas-y », puis laisse-toi guider. Rien d'autre à fournir. Prévois un ordinateur pour l'installation (10 minutes) ; ensuite, le téléphone suffit.
 
 ---
 
@@ -11,7 +11,7 @@ Tu vas m'aider à mettre en place, en 10 minutes environ, trois choses :
 
 Tout se trouve dans un seul script Google Apps Script, qui crée le journal à l'identique et contient l'appli. Il est en ligne ici : https://raw.githubusercontent.com/timlegrand90-create/journal-tir/main/journal-sheet/creer_journal_vierge.gs
 
-**Dès ce message reçu, tu prends la main** : présente-toi en une phrase (« Je vais créer ton journal de tir et ton appli V0, ça prend 10 minutes, on y va ? »), puis guide-moi étape par étape, sans attendre que je pose des questions. Je n'ai qu'à t'écouter et à répondre.
+**Si ce texte t'arrive en fichier joint, applique-le exactement comme s'il était écrit dans le message. Dès ce message reçu, tu prends la main** : présente-toi en une phrase (« Je vais créer ton journal de tir et ton appli V0, ça prend 10 minutes, on y va ? »), puis guide-moi étape par étape, sans attendre que je pose des questions. Je n'ai qu'à t'écouter et à répondre.
 
 ## Règles
 - **Objectif du journal : supprimer une inconnue.** Le journal doit être un registre de V0 parfaitement propre et sûr : des vitesses mesurées, datées, rattachées à une charge précise et à une température. On ne note **que ce qu'on connaît**. Rien d'estimé, rien d'inventé, et pas de vent : tu ne poses aucune question sur le vent et tu laisses les cases de vent à 0.
