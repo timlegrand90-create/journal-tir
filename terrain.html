@@ -37,7 +37,7 @@ tr.sel td{background:#2E2715}tr.click{cursor:pointer}td input{max-width:90px;min
   <div class="card"><div class="row"><div><label for="D">Distance (m)</label><input id="D" inputmode="numeric" style="font-size:22px;font-weight:700"></div></div>
     <div class="kpis" style="margin-top:10px"><div class="kpi"><div class="big amb" id="kh">—</div><div class="mut" id="khl">clics haut</div></div><div class="kpi"><div class="big cy" id="kd">—</div><div class="mut" id="kdl">clics dérive</div></div><div class="kpi"><div class="big" id="kv">—</div><div class="mut">m/s à la cible</div></div></div>
     <p class="mut" id="ksrc" style="margin:8px 0 0"></p><div id="ktag" style="margin-top:6px"></div></div>
-  <div class="card"><h2>Réticule <span class="mut" id="rtl"></span></h2><div id="ret" style="max-width:360px;margin:auto"></div><p class="mut">Point orange : où mettre la cible sans toucher à la tourelle (dessin approché).</p></div>
+  <div class="card"><h2>Réticule <span class="mut" id="rtl"></span></h2><div id="ret" style="max-width:440px;margin:auto"></div><p class="mut" id="rtx">Rond orange : où poser la cible sans toucher aux tourelles.</p></div>
   <div class="card"><h2>Table</h2><table id="tab"></table><p class="mut">Les clics tiennent compte du facteur de tourelle. Pas de vent : la dérive comprend seulement l'effet gyroscopique et la rotation de la Terre.</p></div>
 </section>
 <section class="pane" id="pK">
@@ -143,18 +143,35 @@ function parseFit(buf) {
 }
 
 
-function reticle(hold) {
-  const u = 10, L = [], ln = (x1, y1, x2, y2, w = .6) => L.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${w}"/>`), tx = (x, y, t) => L.push(`<text x="${x}" y="${y}">${t}</text>`);
-  ln(-60, 0, 60, 0); ln(0, -40, 0, 120);
-  for (let k = -60; k <= 60; k += 2) if (k) ln(k, 0, k, k % 10 ? (k % 5 ? -1.5 : -2.5) : -4);
-  for (let k = -40; k <= 120; k += 2) if (k) ln(0, k, k % 10 ? (k % 5 ? 1.5 : 2.5) : 4, k);
-  for (let k = 10; k <= 60; k += 10) { tx(k, -6, k / u); tx(-k, -6, k / u); }
-  for (let k = 10; k <= 110; k += 10) { tx(-6, k + 1.5, k / u); }
-  for (let r = 2; r <= 11; r++) { const w = Math.min(r * .5 + 1, 6); for (let x = -w; x <= w + .01; x += .5) if (Math.abs(x) > .01) L.push(`<circle cx="${x * u}" cy="${r * u}" r="${Number.isInteger(x) ? .9 : .5}"/>`); }
-  const y = Math.max(-40, Math.min(120, hold * u));
-  return `<svg viewBox="-66 -46 132 172" role="img" aria-label="Réticule, tenue ${fr(hold)} mrad" style="width:100%;background:#E9ECEF;border-radius:50%;aspect-ratio:1">
-    <g stroke="#14181F" fill="#14181F" font-size="3.4" text-anchor="middle" font-family="system-ui">${L.join('')}</g>
-    <circle cx="0" cy="${y}" r="3" fill="none" stroke="#FF8A00" stroke-width="1.4"/><circle cx="0" cy="${y}" r="1" fill="#FF8A00"/></svg>`;
+function reticle(hold, wind) {
+  /* Réticule XED (premier plan focal) vu à 14× : 1 mrad = 10 unités, champ visible ≈ ±16,5 mrad.
+     FFP : les valeurs restent justes à tous les grossissements. */
+  const u = 10, R = 165, L = [], T = [], W = 'vector-effect="non-scaling-stroke"';
+  const ln = (x1, y1, x2, y2, w = 1.2, c = '#111') => L.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${W}/>`);
+  const tx = (x, y, t, a = 'middle') => T.push(`<text x="${x}" y="${y}" text-anchor="${a}">${t}</text>`);
+  ln(-92, 0, 92, 0, 1.6); ln(0, -44, 0, 112, 1.6);                          // fils fins
+  for (let k = -90; k <= 90; k += 2) if (k) { const m = k % 10 === 0; ln(k, m ? -4 : -2.2, k, m ? 4 : 2.2, m ? 1.5 : 1); }
+  for (let k = -40; k <= 110; k += 2) if (k) { const m = k % 10 === 0; ln(m ? -4 : -2.2, k, m ? 4 : 2.2, k, m ? 1.5 : 1); }
+  for (let k = -10; k <= 10; k++) if (k && k % 2) ln(k, -1.2, k, 1.2, 1, '#D0021B');   // centre rouge 0,1 mrad
+  ln(-10, 0, 10, 0, 1.8, '#D0021B'); ln(0, -10, 0, 10, 1.8, '#D0021B');
+  for (const k of [2, 4, 6, 8]) { tx(k * u, -9, k); tx(-k * u, -9, k); }
+  for (const k of [2, 4]) tx(-9, -k * u + 2.5, k, 'end');
+  for (let r = 2; r <= 10; r++) {                                            // arbre de Noël
+    const w = (r * .5 + 1.1) * u, y = r * u; ln(-w, y, w, y, 1.2);
+    for (let x = 2; x <= w + .1; x += 2) { const m = x % 10 === 0; ln(x, y - (m ? 3 : 1.8), x, y + (m ? 3 : 1.8), 1); ln(-x, y - (m ? 3 : 1.8), -x, y + (m ? 3 : 1.8), 1); }
+    if (r % 2 === 0) { tx(w + 4, y + 2.6, r, 'start'); tx(-w - 4, y + 2.6, r, 'end'); }
+  }
+  const post = 'M96 0 L110 -4 L175 -4 L175 4 L110 4Z';                 // pointes épaisses
+  L.push(`<path d="${post}" fill="#111"/><path d="${post}" fill="#111" transform="scale(-1 1)"/><path d="M0 116 L-4 130 L-4 175 L4 175 L4 130Z" fill="#111"/>`);
+  const ax = -(wind || 0) * u, ay = hold * u, cx = Math.max(-155, Math.min(155, ax)), cy = Math.max(-155, Math.min(155, ay)), out = ay > 112 || ay < -44 || Math.abs(ax) > 92;
+  return `<svg viewBox="-170 -170 340 340" role="img" aria-label="Réticule XED vu à 14 fois, cible à ${fr(hold, 1)} mrad" style="width:100%;display:block">
+    <defs><clipPath id="rc"><circle r="${R}"/></clipPath></defs>
+    <circle r="${R + 3}" fill="#fff" stroke="#3A4250" stroke-width="5"/>
+    <g clip-path="url(#rc)" shape-rendering="geometricPrecision">${L.join('')}
+      <g fill="#111" font-size="9.5" font-weight="700" font-family="system-ui,Segoe UI,Arial">${T.join('')}</g>
+      <circle cx="${cx}" cy="${cy}" r="6.5" fill="none" stroke="#FF6A00" stroke-width="3" ${W}/><circle cx="${cx}" cy="${cy}" r="1.8" fill="#FF6A00"/>
+      ${out ? `<text x="0" y="-120" text-anchor="middle" font-size="12" font-weight="700" fill="#D0021B" font-family="system-ui,Arial">Hors graduations → tourelle</text>` : ''}
+    </g></svg>`;
 }
 
 /* ---------- profils : fiche envoyée par Claude (lien #p=…) ou fiches de départ ---------- */
@@ -195,7 +212,8 @@ function render() {
   $('#tab').innerHTML = '<tr><th>Distance (m)</th><th>Hausse (clics)</th><th>mrad</th><th>Dérive (− = gauche)</th></tr>' + p.dists.map((x, i) => { const q = S1(x); return `<tr class="click${x === D ? ' sel' : ''}" data-d="${x}"><td><input data-i="${i}" inputmode="numeric" value="${x}"></td><td class="amb"><b>${Math.round(q.hf / (clic * 10))}</b></td><td>${fr(q.hf / 10, 1)}</td><td>${Math.round(q.df / (clic * 10))}</td></tr>`; }).join('');
   document.querySelectorAll('#tab [data-i]').forEach(e => e.onchange = () => { const v = num(e.value); if (v >= 10 && v <= MAXD) { p.dists[+e.dataset.i] = v; save(); render(); } });
   document.querySelectorAll('#tab tr[data-d]').forEach(t => t.onclick = ev => { if (ev.target.tagName === 'INPUT') return; $('#D').value = t.dataset.d; p.D = +t.dataset.d; save(); render(); });
-  $('#rtl').textContent = '· ' + D + ' m'; $('#ret').innerHTML = reticle(r.hf / 10);
+  $('#rtl').textContent = '· ' + D + ' m · vu à 14×'; $('#ret').innerHTML = reticle(r.hf / 10, r.df / 10);
+  $('#rtx').textContent = `Rond orange : où poser la cible sans toucher aux tourelles — ${fr(Math.abs(r.hf / 10), 1)} mrad ${r.hf >= 0 ? 'sous' : 'au-dessus'} du centre${Math.abs(r.df) >= 1 ? ', ' + fr(Math.abs(r.df / 10), 1) + ' mrad à ' + (r.df >= 0 ? 'gauche' : 'droite') : ''}. Réticule premier plan : juste à tous les grossissements.`;
   if (!$('#kdist').value) $('#kdist').value = D;
   $('#hist').innerHTML = p.cal.length ? p.cal.map(c => `${esc(c.date)} · ${c.dist} m · ${c.n ? c.n + ' coups ' + fr(c.vm, 1) + ' m/s' : 'sans chrono'} · correction ${c.cor >= 0 ? '+' : ''}${fr(c.cor, 0)} clics → ${esc(c.res)}`).join('<br>') : 'Aucun calibrage pour cette fiche.';
 }
