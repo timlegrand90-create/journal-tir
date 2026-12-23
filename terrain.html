@@ -15,7 +15,7 @@ input,select{width:100%;min-height:44px;background:var(--deep);border:1px solid 
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.kpi{background:var(--deep);border-radius:12px;padding:10px;text-align:center}
 .big{font-size:40px;font-weight:800;line-height:1}.amb{color:var(--amb)}.cy{color:var(--cy)}.gr{color:var(--gr)}.red{color:var(--red)}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}th{font-size:12px;color:var(--mut)}
-tr.sel td{background:#2E2715}tr.click{cursor:pointer}td input{max-width:90px;min-height:36px}
+tr.sel td{box-shadow:inset 0 0 0 2px #FFB020}tr.click{cursor:pointer}td input{max-width:90px;min-height:36px}
 .tag{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;font-size:13px;color:#fff}
 .tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--deep);border-top:1px solid var(--line)}
 .tabs button{min-height:58px;background:none;border:0;color:var(--mut);font-weight:700;cursor:pointer}.tabs button.on{color:var(--amb)}
@@ -41,7 +41,7 @@ tr.sel td{background:#2E2715}tr.click{cursor:pointer}td input{max-width:90px;min
     <div class="kpis" style="margin-top:10px"><div class="kpi"><div class="big amb" id="kh">—</div><div class="mut" id="khl">clics haut</div></div><div class="kpi"><div class="big cy" id="kd">—</div><div class="mut" id="kdl">clics dérive</div></div><div class="kpi"><div class="big" id="kv">—</div><div class="mut">m/s à la cible</div></div></div>
     <p class="mut" id="ksrc" style="margin:8px 0 0"></p><div id="ktag" style="margin-top:6px"></div></div>
   <div class="card"><h2>Réticule <span class="mut" id="rtl"></span></h2><div id="rtx"></div><div id="ret" style="cursor:zoom-in"></div><p class="mut" id="rfoot"></p><label class="mut">Course de ta tourelle : clics max en hausse au-dessus du zéro<input id="tmax" inputmode="numeric" placeholder="à mesurer : tourne jusqu’en butée et compte"></label></div>
-  <div class="card"><h2>Table</h2><table id="tab"></table><p class="mut">Les clics tiennent compte du facteur de tourelle. Pas de vent : la dérive comprend seulement l'effet gyroscopique et la rotation de la Terre.</p></div>
+  <div class="card"><h2>Table</h2><table id="tab"></table><p class="mut">Une couleur = un réglage de tourelle : tu tires toute la bande sans toucher, au réticule. ⟳ = tourne la tourelle. gr. = graduation de 0,2 mrad. Les clics tiennent compte du facteur de tourelle. Pas de vent : la dérive comprend seulement l'effet gyroscopique et la rotation de la Terre.</p></div>
 </section>
 <section class="pane" id="pK">
   <div class="card"><h2>Calibrer en 3 coups</h2>
@@ -203,6 +203,16 @@ const v0At = (p, T) => p.v0 + (p.sens || 0) * (T - (p.tref ?? T));
 /* ---------- calcul ---------- */
 function env() { const c = S.cond; return { T: c.T ?? 15, P: c.P || 1013, hum: 60, ang: c.ang || 0, lat: c.lat ?? 48.7, az: c.az ?? '' }; }
 function sol(p, v0) { const E = env(); return solve(p.arme, p.charge, v0 ?? v0At(p, E.T), E); }
+/* ---------- plan de série : le moins de réglages de tourelle possible, tout le reste au réticule ---------- */
+function planSerie(p, S1, clic) {
+  const tm = p.arme.tmax ? p.arme.tmax * clic : Infinity, HB = 11, out = {};
+  const ds = [...new Set(p.dists)].sort((a, b) => a - b); let D = null, pal = 0;
+  for (const d of ds) { const h = S1(d).hf / 10;
+    if (D === null || h - D > HB || h - D < -4) { D = h <= HB && h >= -4 ? 0 : Math.min(Math.floor(h), Math.floor(tm)); pal++; }
+    out[d] = { dial: D, hold: h - D, pal, hors: h - D > HB }; }
+  return out;
+}
+const holdTxt = m => { const k = Math.round(Math.abs(m) / .2), L = Math.floor(k / 5), g = k % 5; return !k ? 'centre' : m < 0 ? fr(k * .2, 1) + ' mrad au-dessus' : (L ? 'ligne ' + L : '') + (L && g ? ' + ' : '') + (g ? g + ' gr.' : ''); };
 function render() {
   const p = P(), E = env(), v0 = v0At(p, E.T), S1 = sol(p), clic = (p.arme.clic || .1) * (p.arme.track || 1);
   $('#prof').innerHTML = S.profils.map(x => `<option value="${x.id}"${x.id === p.id ? ' selected' : ''}>${esc(x.nom)}</option>`).join('');
@@ -217,13 +227,18 @@ function render() {
   $('#ksrc').textContent = `V0 du jour ${fr(v0, 1)} m/s pour ${fr(E.T, 0)} °C · ${fr(E.P, 0)} hPa${E.ang ? ' · angle ' + fr(E.ang, 0) + '°' : ''}${E.az !== '' ? ' · azimut ' + fr(E.az, 0) + '°' : ''}`;
   const n = p.cal.length, lv = n === 0 ? (/non mesur/i.test(p.src || '') ? ['🔴 Fiche non vérifiée', '#801A1A'] : ['🟠 V0 mesurée, pas encore calibrée au tir', '#9E540D']) : p.cal.some(c => c.dist >= 300) ? ['🟢 Calibrée au tir (' + n + '×, jusqu’à ' + Math.max(...p.cal.map(c => c.dist)) + ' m)', '#1A7845'] : ['🟡 Calibrée à courte distance (' + n + '×)', '#94800D'];
   $('#ktag').innerHTML = `<span class="tag" style="background:${lv[1]}">${lv[0]}</span>`;
-  $('#tab').innerHTML = '<tr><th>Distance (m)</th><th>Hausse (clics)</th><th>mrad</th><th>Dérive (− = gauche)</th></tr>' + p.dists.map((x, i) => { const q = S1(x); return `<tr class="click${x === D ? ' sel' : ''}" data-d="${x}"><td><input data-i="${i}" inputmode="numeric" value="${x}"></td><td class="amb"><b>${Math.round(q.hf / (clic * 10))}</b></td><td>${fr(q.hf / 10, 1)}</td><td>${Math.round(q.df / (clic * 10))}</td></tr>`; }).join('');
+  const PS = planSerie(p, S1, clic), PAL = ['#0E2A1C', '#3A2405', '#13263A', '#2E1838', '#33310F'];
+  $('#tab').innerHTML = '<tr><th>Distance (m)</th><th>Tourelle (clics)</th><th>Visée au réticule</th><th>Dérive</th><th class="mut">Tout tourelle</th></tr>' + p.dists.map((x, i) => { const q = S1(x), z = PS[x], w = Math.round(Math.abs(q.df / 10) / .2), chg = i === 0 || PS[p.dists[i - 1]]?.pal !== z.pal;
+    return `<tr class="click${x === D ? ' sel' : ''}" data-d="${x}" style="background:${PAL[(z.pal - 1) % PAL.length]}${chg && i ? ';border-top:3px solid #FFB020' : ''}"><td><input data-i="${i}" inputmode="numeric" value="${x}"></td>
+      <td class="amb"><b style="font-size:1.25em">${z.dial ? (chg ? '⟳ ' : '') + Math.round(z.dial / clic) + ' ↑' : '0'}</b></td><td><b${z.hors ? ' class="red"' : ''}>${z.hors ? 'hors réticule' : holdTxt(z.hold)}</b></td><td>${w ? w + ' gr. ' + (q.df >= 0 ? '←' : '→') : '—'}</td><td class="mut">${Math.round(q.hf / (clic * 10))}</td></tr>`; }).join('');
   document.querySelectorAll('#tab [data-i]').forEach(e => e.onchange = () => { const v = num(e.value); if (v >= 10 && v <= MAXD) { p.dists[+e.dataset.i] = v; save(); render(); } });
   document.querySelectorAll('#tab tr[data-d]').forEach(t => t.onclick = ev => { if (ev.target.tagName === 'INPUT') return; $('#D').value = t.dataset.d; p.D = +t.dataset.d; save(); render(); });
   { /* plan de tir visuel : quoi faire sur chaque tourelle, puis où viser */
     const hm = r.hf / 10, wm = r.df / 10, cm = clic, ck = m => Math.abs(Math.round(m / cm));
     const tm = p.arme.tmax ? p.arme.tmax * cm : Infinity, HMAX = 10;
     let dH = 0, hold = hm, out = false;
+    const ps = planSerie(p, S1, cm)[D];
+    if (ps) { dH = ps.dial; hold = ps.hold; out = ps.hors; } else
     if (!(hm <= 11 && hm >= -4))   /* sans cliquer jusqu’au bas du fil vertical gradué (11 mrad) */ { dH = hm > 0 ? Math.ceil(hm - HMAX) : Math.floor(hm + 4);   /* le moins de clics possible : on tient au maximum dans l’arbre */ if (dH > tm) dH = Math.floor(tm); hold = hm - dH; out = hold > HMAX; }
     const dial = (dir) => `<svg viewBox="-24 -24 48 48" class="dial"><circle r="20" fill="none" stroke="currentColor" stroke-width="3"/>${Array.from({ length: 12 }, (_, i) => `<line x1="0" y1="-20" x2="0" y2="-15" stroke="currentColor" stroke-width="2.5" transform="rotate(${i * 30})"/>`).join('')}
       ${dir ? `<path d="M0 11 L0 -9 M-7 -2 L0 -9 L7 -2" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" transform="rotate(${{ haut: 0, bas: 180, gauche: -90, droite: 90 }[dir]})"/>` : `<path d="M-9 -9 L9 9 M9 -9 L-9 9" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>`}</svg>`;
