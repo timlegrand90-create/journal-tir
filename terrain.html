@@ -38,7 +38,7 @@ tr.sel td{background:#2E2715}tr.click{cursor:pointer}td input{max-width:90px;min
   <div class="card"><div class="row"><div><label for="D">Distance (m)</label><input id="D" inputmode="numeric" style="font-size:22px;font-weight:700"></div></div>
     <div class="kpis" style="margin-top:10px"><div class="kpi"><div class="big amb" id="kh">—</div><div class="mut" id="khl">clics haut</div></div><div class="kpi"><div class="big cy" id="kd">—</div><div class="mut" id="kdl">clics dérive</div></div><div class="kpi"><div class="big" id="kv">—</div><div class="mut">m/s à la cible</div></div></div>
     <p class="mut" id="ksrc" style="margin:8px 0 0"></p><div id="ktag" style="margin-top:6px"></div></div>
-  <div class="card"><h2>Réticule <span class="mut" id="rtl"></span></h2><div id="ret" style="cursor:zoom-in"></div><p class="mut" id="rtx">Rond orange : où poser la cible sans toucher aux tourelles.</p></div>
+  <div class="card"><h2>Réticule <span class="mut" id="rtl"></span></h2><div id="ret" style="cursor:zoom-in"></div><p class="mut" id="rtx">Rond orange : où poser la cible sans toucher aux tourelles.</p><label class="mut">Course de ta tourelle : clics max en hausse au-dessus du zéro<input id="tmax" inputmode="numeric" placeholder="à mesurer : tourne jusqu’en butée et compte"></label></div>
   <div class="card"><h2>Table</h2><table id="tab"></table><p class="mut">Les clics tiennent compte du facteur de tourelle. Pas de vent : la dérive comprend seulement l'effet gyroscopique et la rotation de la Terre.</p></div>
 </section>
 <section class="pane" id="pK">
@@ -219,6 +219,7 @@ function render() {
   document.querySelectorAll('#tab [data-i]').forEach(e => e.onchange = () => { const v = num(e.value); if (v >= 10 && v <= MAXD) { p.dists[+e.dataset.i] = v; save(); render(); } });
   document.querySelectorAll('#tab tr[data-d]').forEach(t => t.onclick = ev => { if (ev.target.tagName === 'INPUT') return; $('#D').value = t.dataset.d; p.D = +t.dataset.d; save(); render(); });
   $('#rtl').textContent = '· ' + D + ' m'; $('#ret').innerHTML = reticle(r.hf / 10, r.df / 10); $('#ret').onclick = () => $('#ret').classList.toggle('big');
+  $('#tmax').value = p.arme.tmax || ''; $('#tmax').onchange = () => { const v = num($('#tmax').value); p.arme.tmax = v > 0 ? Math.round(v) : null; save(); render(); };
   { /* annonce : tourelle seule, réticule seul, ou tourelle + graduations */
     const hm = r.hf / 10, wm = r.df / 10, cm = clic, n = x => Math.round(Math.abs(x) / .2);
     const grad = (m, axe) => { const k = n(m); if (!k) return axe ? '' : 'au centre'; const L = Math.floor(k / 5), g = k % 5;
@@ -226,11 +227,14 @@ function render() {
     const ck = m => Math.abs(Math.round(m / cm)), cl = k => k + (k > 1 ? ' clics' : ' clic'), hd = hm >= 0 ? 'haut' : 'bas', wd = wm >= 0 ? 'droite' : 'gauche';
     const vent = n(wm) ? ` · ${grad(wm, 1)}` : '';
     const L1 = `<b>Tourelle</b> : ${ck(hm) ? cl(ck(hm)) + ' ' + hd : 'hausse à zéro'}${ck(wm) ? ' · ' + cl(ck(wm)) + ' ' + wd : ''}`;
-    let L2;
-    if (hm <= 10.8 && hm >= -4) L2 = `<b>ou réticule seul</b> (tourelles à zéro) : ${grad(hm)}${vent}`;
-    else { const dm = hm > 0 ? Math.ceil(hm - 5) : Math.floor(hm + 2), rest = hm - dm;
-      L2 = `<b>Tourelle + réticule</b> : ${cl(ck(dm))} ${dm >= 0 ? 'haut' : 'bas'} puis ${grad(rest)}${vent}`; }
-    $('#rtx').innerHTML = `<span style="font-size:1.15em;line-height:1.6;color:#E6EAF0">${L1}<br>${L2}</span><br>1 graduation = 0,2 mrad · « ligne 4 » = la barre 4 de l’arbre. Réticule premier plan : juste à tous les grossissements.`;
+    const tm = p.arme.tmax ? p.arme.tmax * cm : Infinity, HMAX = 10.8;   /* tm : course utile en mrad */
+    let L1b = L1, L2;
+    if (hm > tm) L1b = `<b>Tourelle seule impossible</b> : il faut ${cl(ck(hm))}, ta tourelle s’arrête à ${cl(p.arme.tmax)}`;
+    if (hm <= HMAX && hm >= -4) L2 = `<b>ou réticule seul</b> (tourelles à zéro) : ${grad(hm)}${vent}`;
+    else { let dm = hm > 0 ? Math.ceil(hm - 5) : Math.floor(hm + 2); if (dm > tm) dm = Math.floor(tm); const rest = hm - dm;
+      L2 = rest > HMAX ? `<b class="red">Hors de portée</b> : même en butée (${cl(ck(dm))}), il manque ${fr(rest - HMAX, 1)} mrad sous la dernière ligne`
+        : `<b>Tourelle + réticule</b> : ${cl(ck(dm))} ${dm >= 0 ? 'haut' : 'bas'} puis ${grad(rest)}${vent}`; }
+    $('#rtx').innerHTML = `<span style="font-size:1.15em;line-height:1.6;color:#E6EAF0">${L1b}<br>${L2}</span><br>1 graduation = 0,2 mrad · « ligne 4 » = la barre 4 de l’arbre. Réticule premier plan : juste à tous les grossissements.`;
   }
   if (!$('#kdist').value) $('#kdist').value = D;
   $('#hist').innerHTML = p.cal.length ? p.cal.map(c => `${esc(c.date)} · ${c.dist} m · ${c.n ? c.n + ' coups ' + fr(c.vm, 1) + ' m/s' : 'sans chrono'} · correction ${c.cor >= 0 ? '+' : ''}${fr(c.cor, 0)} clics → ${esc(c.res)}`).join('<br>') : 'Aucun calibrage pour cette fiche.';
